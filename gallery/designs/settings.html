@@ -466,9 +466,8 @@
   viz.bars($("hist"), Array.from({ length: 30 }, (_, i) => (i === 29 ? .7 : rnd() < .55 ? 0 : .15 + rnd() * .5)), { gap: 1 });
   const load = Array.from({ length: 120 }, () => .22 + rnd() * .04);
   const mEls = [...document.querySelectorAll(".dd-list .iu-meter")], base = [.62, .15, 0, .4, .3];
-  iuLoop((frame) => {
-    const t = frame / 30;
-    if (frame % 3 === 0) {
+  iuLoop((frame, t) => {
+    for (let n = iuEvery(0.1); n > 0; n--) {
       load.push(Math.min(.95, .2 + .05 * Math.sin(t * .8) + rnd() * .05 + (rnd() < .03 ? .2 : 0))); load.shift();
       const l = load[load.length - 1] * 100;
       setNum($("dsp"), l, "%"); $("dsp").innerHTML = $("dsp").innerHTML.replace(/\.(\d)\d/, ".$1");
