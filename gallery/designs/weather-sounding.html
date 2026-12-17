@@ -520,7 +520,7 @@ function drawPop(idx) { viz.bars($("fc-pop"), pop.map((v) => v / 100), { accentI
 
 // ---------------- loop ----------------
 const LOOP = 150, ZTOP = grid[N - 1].z;
-let lastK = -1, frameLast = -1;
+let lastK = -1;
 function staticDraws() { drawSkewBg(); drawStation(); drawWind(); drawForecast(); lastK = -1; lastPopIdx = -1; }
 staticDraws();
 document.fonts?.ready.then(staticDraws);
@@ -530,7 +530,7 @@ iuLoop((frame, t) => {
   const ph = (0.58 + t / LOOP) % 1, z = ph * ZTOP, kf = kAtZ(z), i = Math.min(N - 2, kf | 0), f = kf - i;
   const pb = grid[i].p + (grid[i + 1].p - grid[i].p) * f;
   drawSkewFg(pb); drawBarbs(pb); drawHodo(z);
-  if (frame % 6 === 0) {
+  if (iuEvery(0.2)) {
     const asc = 5.1 + .35 * Math.sin(t * 1.7) + .15 * Math.sin(t * 4.3), el = z / 5.1;
     $("m-p").innerHTML = `${Math.floor(pb)}<span class="lo">.${Math.floor((pb % 1) * 10)}</span><span class="unit">hPa</span>`;
     $("m-z").innerHTML = `${thou(z)}<span class="unit">m</span>`;
@@ -541,15 +541,16 @@ iuLoop((frame, t) => {
     $("f-asc-n").textContent = `${String(Math.round(pb)).padStart(4, "0")}/100 hPa`;
   }
   // station readouts
-  if (frame % 15 === 0) {
+  if (iuEvery(0.5)) {
     const T = 22.4 + .1 * Math.round(Math.sin(t * .7) * 1.4), Td = 19.1 + .1 * Math.round(Math.sin(t * .5 + 1)), pr = 1004.2 - .1 * Math.round((t / 20) % 3);
     $("m-t").innerHTML = `${Math.floor(T)}<span class="lo">.${Math.round((T % 1) * 10) % 10}</span><span class="unit">°C</span>`;
     $("m-td").textContent = Td.toFixed(1);
     $("m-pr").innerHTML = `${Math.floor(pr)}<span class="lo">.${Math.round((pr % 1) * 10) % 10}</span><span class="unit">hPa</span>`;
     $("m-rh").innerHTML = `${Math.round(100 * es(Td) / es(T))}<span class="unit">%</span>`;
   }
-  if (frame % 30 === 0) {
-    windSample(); drawWind();
+  if (iuEvery(1)) {
+    for (let n = iuEvery(1); n > 0; n--) windSample();
+    drawWind();
     $("m-ws").innerHTML = `${Math.round(wspd[wspd.length - 1])}<span class="lo">G${Math.round(wgst[wgst.length - 1])}</span><span class="unit">kt</span>`;
     $("m-wd").textContent = String(170 + Math.round((Math.sin(t * .3) * 8) / 10) * 10).padStart(3, "0");
   }
