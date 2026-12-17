@@ -75,14 +75,14 @@
   iuLoop((frame, t) => {
     if (t0 === null) t0 = t;
     const el = Math.max(0, t - t0); // rAF stamps can precede the first synchronous call
-    if (frame % 90 === 0) drawStatic();
+    if (iuEvery(3)) drawStatic();
     // scan cursor sweeps the 12 h every 9 s, the readout follows it
     const u = (el / 9) % 1, i = u * N;
     const g = viz.setup($("cur"));
     viz.playhead(g, u * g.w);
     const tv = TEMP[Math.floor(i)] + (TEMP[Math.ceil(i)] - TEMP[Math.floor(i)]) * (i % 1);
     $("readout").textContent = `${pad((H0 + Math.floor(i)) % 24)}:${pad(Math.floor((i % 1) * 60))}  ${tv.toFixed(1)}°  ${RAIN[Math.min(N - 1, Math.floor(i))].toFixed(1)} mm`;
-    if (frame % 15 === 0) { // gusty: wind and gust readouts wander each half second
+    if (iuEvery(0.5)) { // gusty: wind and gust readouts wander each half second
       $("wind").textContent = 16 + Math.round(rnd() * 5);
       $("gust").textContent = 28 + Math.round(rnd() * 6);
       const clk = 14 * 3600 + 7 * 60 + 18 + el;
