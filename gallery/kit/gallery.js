@@ -22,7 +22,14 @@
     let frame = 0, last = 0;
     const run = (sec) => { prev = cur; cur = sec; draw(frame++, sec); };
     run(performance.now() / 1000);
-    if (q.has("capture")) { window.iuStep = () => run(performance.now() / 1000); return; }
+    if (q.has("capture")) {
+      window.iuStep = () => {
+        const ms = performance.now();
+        for (const a of document.getAnimations()) { a.pause(); a.currentTime = ms; } // CSS animations run on real time
+        run(ms / 1000);
+      };
+      return;
+    }
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const tick = (now) => {
       requestAnimationFrame(tick);
