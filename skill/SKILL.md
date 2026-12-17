@@ -32,7 +32,7 @@ Panes sit in an `.iu-dock` grid; each `.iu-pane` has an `.iu-body` holding one `
 - **Panels don't scroll.** Size lists and logs to the whole rows that fit.
 - **Dense and real.** Fill panels with data a specialist would read: values with units, axis ticks, codes, counts (`39/41`), deltas (`+0.6`). No empty hero areas, no marketing copy, no placeholder lorem.
 - **Textures, not fills.** Data is drawn as dither, halftone, scanlines and hairline traces in grays. Build new ones from `viz.js` so they follow the theme.
-- **It moves.** Readouts tick, playheads sweep, traces scroll (~30 fps); skip animation under `prefers-reduced-motion`.
+- **It moves.** Readouts tick, playheads sweep, traces scroll (~30 fps, timed by the clock, not frame counts); skip animation under `prefers-reduced-motion`.
 - **Terse copy.** `Trk corr 0.94`, `LOS in 05:12`, `6/6 online · 1 late`. Sentence-free.
 
 ## Theming
