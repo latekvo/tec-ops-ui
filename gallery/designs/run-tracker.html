@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run Tracker</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body { display: flex; flex-direction: column; gap: 4px; padding: 5px 6px 6px; box-sizing: border-box; }
+  .sb { flex: none; display: flex; justify-content: space-between; padding: 0 2px; font-size: var(--fs-micro); color: var(--dim); text-transform: uppercase; }
+  .iu-panel { min-height: 0; overflow: hidden; }
+
+  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+  .hero .iu-num { font-size: 62px; line-height: .92; letter-spacing: -.035em; }
+  .hero .st { display: grid; gap: 3px; text-align: right; padding-bottom: 3px; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .hero .st b { font-weight: 400; color: var(--hi); }
+  .rec { color: var(--accent); }
+  .iu-metrics .iu-num { font-size: 30px; }
+
+  .map .iu-viz { border: 1px solid var(--line); }
+
+  .splits { display: grid; grid-template-columns: 14px 28px minmax(0, 1fr) 20px 24px; gap: 0 6px; line-height: 11.5px; text-transform: uppercase; }
+  .splits > * { white-space: nowrap; color: var(--ink); }
+  .splits > .h { color: var(--dim); font-size: var(--fs-micro); }
+  .splits > .r { text-align: right; color: var(--dim); }
+  .splits > i { --v: .5; align-self: center; height: 5px;
+    background: linear-gradient(var(--ink) 0 0) calc(var(--v) * 100%) 50% / 1px 5px no-repeat,
+                linear-gradient(var(--dim) 0 0) 0 50% / calc(var(--v) * 100%) 1px no-repeat,
+                linear-gradient(var(--faint) 0 0) 0 50% / 100% 1px no-repeat; }
+  .splits > .now { color: var(--accent); }
+  .splits > i.now { background: linear-gradient(var(--accent) 0 0) calc(var(--v) * 100%) 50% / 1px 5px no-repeat,
+                linear-gradient(var(--accent) 0 0) 0 50% / calc(var(--v) * 100%) 1px no-repeat,
+                linear-gradient(var(--faint) 0 0) 0 50% / 100% 1px no-repeat; }
+
+  .hrnow { display: flex; align-items: flex-end; justify-content: space-between; }
+  .hrnow .zl { text-align: right; text-transform: uppercase; color: var(--dim); line-height: 1.25; }
+  .hrnow .zl b { font-weight: 400; color: var(--hi); }
+  .zlab { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; letter-spacing: 0; font-size: var(--fs-micro); text-align: center; color: var(--dim); line-height: 1.25; }
+  .zlab > .on { color: var(--hi); }
+
+  .ctl .iu-btn { height: 40px; font-size: var(--fs-head); }
+</style>
+</head>
+<body class="iu">
+  <div class="sb"><span>07:42</span><span>GPS 12 sat · ±3 m</span><span>Bat 71%</span></div>
+  <article class="iu-panel">
+    <header class="iu-head">Tempo 12K</header>
+
+    <div class="hero">
+      <div><span class="iu-label">Elapsed</span><span class="iu-num" id="el">48:08<span class="lo">.3</span></span></div>
+      <div class="st"><span class="rec" id="rec">■ Rec</span><span>Split <b id="spn">10</b> · <b id="spt">2:08</b></span><span>Moving <b id="mov">47:51</b></span></div>
+    </div>
+
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Distance</span><span class="iu-num" id="dist">9<span class="lo">.42</span><span class="unit">km</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Pace</span><span class="iu-num" id="pace">5:04<span class="unit">/km</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Avg pace</span><span class="iu-num" id="avg">5:07<span class="unit">/km</span></span></div>
+    </div>
+
+    <section class="iu-section map">
+      <div class="iu-section-head"><span>Route · Hollin Ridge loop</span><span id="routemeta">12.0 km</span></div>
+      <div class="iu-viz is-fill" style="--h: 150px"><canvas id="terr"></canvas><canvas id="route"></canvas></div>
+    </section>
+
+    <section class="iu-section">
+      <div class="iu-section-head"><span>Pace · last 10 min</span><span>Ghost tue · cad <span id="cad">178</span> spm</span></div>
+      <div class="iu-viz" style="--h: 46px"><canvas id="pacep"></canvas></div>
+    </section>
+
+    <section class="iu-section">
+      <div class="iu-section-head"><span>Elevation · course</span><span id="elevmeta">-</span></div>
+      <div class="iu-viz" style="--h: 50px"><canvas id="elev"></canvas></div>
+    </section>
+
+    <div class="iu-row">
+      <section class="iu-section" style="flex: 1.25 1 0">
+        <div class="iu-section-head"><span>Splits</span><span id="best">Best 4:59 · km 07</span></div>
+        <div class="splits" id="splits"></div>
+      </section>
+      <section class="iu-section">
+        <div class="iu-section-head"><span>HR · zones</span><span>Max 191</span></div>
+        <div class="hrnow"><span class="iu-num is-sm" id="hr">162<span class="unit">bpm</span></span><span class="zl"><b>Z4 Thresh</b><br><span id="hrp">85%</span> max</span></div>
+        <div class="iu-viz" style="--h: 46px"><canvas id="zones"></canvas></div>
+        <div class="zlab" id="zlab"></div>
+      </section>
+    </div>
+
+    <div class="iu-buttons ctl" style="--cols: 3"><button class="iu-btn">❚❚ Pause</button><button class="iu-btn is-inverse" id="lap">Lap 10</button><button class="iu-btn">End</button></div>
+
+    <dl class="iu-tblock"><div><dt>Plan</dt><dd>12 × 1 km</dd></div><div><dt>Split</dt><dd id="kmf">10</dd></div><div><dt>Done</dt><dd id="kmc">09/12 km</dd></div><div><dt>Id</dt><dd>RN-118</dd></div></dl>
+  </article>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const TOTAL_KM = 12;
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const mmss = (s) => { s = Math.max(0, s); const m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ":" + String(r).padStart(2, "0"); };
+  const paceStr = (minPerKm) => mmss(minPerKm * 60);
+
+  // ---- terrain: value-noise height field in map space (X spans 0..ASP, Y spans 0..1) ----
+  const hsh = (x, y) => { let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263)) ^ 0x2c1b3c6d; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vn = (x, y) => {
+    const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  };
+  const fbm = (x, y) => vn(x, y) * .62 + vn(x * 2.07 + 5.1, y * 2.07 + 1.7) * .28 + vn(x * 4.3 + 9, y * 4.3 + 3) * .1;
+  let ASP = 1.7;
+  const TARN = { x: .2, y: .2, rx: .13, ry: .07 };
+  const height = (X, Y) => {
+    let h = fbm(X * 1.6 + 2.3, Y * 1.6 + 4.1) * .8 + .35 * Math.exp(-((X - ASP * .62) ** 2 + (Y - .42) ** 2) / .08);
+    const k = ((X - TARN.x) / TARN.rx) ** 2 + ((Y - TARN.y) / TARN.ry) ** 2;
+    return h - .25 * Math.exp(-k * .6);
+  };
+  const inTarn = (X, Y) => ((X - TARN.x) / TARN.rx) ** 2 + ((Y - TARN.y) / TARN.ry) ** 2 < 1;
+
+  // ---- route: closed loop, arc-length parametrised ----
+  let route = [], cum = [], routeLen = 1;
+  function buildRoute() {
+    route = []; cum = [0];
+    const N = 700, cx = ASP * .52, cy = .54, rx = ASP * .34, ry = .33;
+    for (let i = 0; i <= N; i++) {
+      const s = i / N, th = s * Math.PI * 2;
+      const r = 1 + .17 * Math.sin(3 * th + .6) + .07 * Math.sin(5 * th + 2.1) + .035 * (vn(s * 38, 4.2) - .5);
+      route.push([cx + rx * r * Math.cos(th), cy + ry * r * Math.sin(th) * (1 + .12 * Math.cos(th))]);
+      if (i) cum.push(cum[i - 1] + Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]));
+    }
+    routeLen = cum[N];
+  }
+  const idxAt = (f) => { const L = f * routeLen; let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < L) lo = m; else hi = m; } return lo; };
+  const elevM = (X, Y) => Math.round(96 + height(X, Y) * 120);
+
+  // ---- run state ----
+  const SPLITS = [ // km pace (s) and avg HR, km 1-9
+    [321, 141], [312, 149], [305, 154], [303, 157], [306, 158], [302, 160], [299, 163], [304, 161], [308, 165],
+  ];
+  let doneSec = SPLITS.reduce((a, s) => a + s[0], 0); // 46:00
+  let dist = 9.42, elapsed = doneSec + 128.3, paused = 17, lastT = null, t0 = null;
+  const zoneSec = [220, 592, 856, 1220.3, 0];
+  const ZN = ["Z1", "Z2", "Z3", "Z4", "Z5"];
+  const paceHist = [], ghostHist = [];
+  const rp = viz.seeded(11);
+  const paceAt = (t) => 5.07 + .05 * Math.sin(t / 11) + .035 * Math.sin(t / 3.7 + 1) + (rp() - .5) * .05;
+  const ghostAt = (t) => 5.13 + .04 * Math.sin(t / 9 + 1) + .02 * Math.sin(t / 2.3);
+  for (let i = 0; i < 150; i++) { paceHist.push(paceAt(i * .7 - 105)); ghostHist.push(ghostAt(i * .7 - 105)); }
+  let elevSeries = [], elevMin = 0, elevMax = 0, gain = 0;
+
+  let terrDrawn = "";
+  function drawTerrain() {
+    const c = $("terr");
+    const key = c.clientWidth + "x" + c.clientHeight + document.body.dataset.theme;
+    if (key === terrDrawn) return;
+    terrDrawn = key;
+    ASP = c.clientWidth / c.clientHeight;
+    buildRoute();
+    elevSeries = Array.from({ length: 160 }, (_, i) => { const p = route[idxAt(i / 159)]; return elevM(p[0], p[1]); });
+    elevMin = Math.min(...elevSeries); elevMax = Math.max(...elevSeries);
+    gain = 0; for (let i = 1; i < elevSeries.length; i++) gain += Math.max(0, elevSeries[i] - elevSeries[i - 1]);
+    $("routemeta").textContent = "12.0 km · +" + gain + " m";
+    const e = .012;
+    viz.halftone(c, (u, v) => {
+      const X = u * ASP, Y = v;
+      if (inTarn(X, Y)) return 0;
+      const h = height(X, Y);
+      const sx = height(X + e, Y) - height(X - e, Y), sy = height(X, Y + e) - height(X, Y - e);
+      const shade = clamp(.5 - (sx + sy) * 8, 0, 1);
+      const band = (h * 10) % 1, contour = band < .1 ? .34 : 0;
+      return .01 + .2 * shade * shade + .05 * h + contour;
+    }, { cell: 4 });
+  }
+
+  function drawRoute(f, t) {
+    const c = $("route"), g = viz.setup(c), { ctx, w, h, p } = g;
+    const P = (pt) => [pt[0] / ASP * w, pt[1] * h];
+    const k = idxAt(f);
+    // remaining course: dashed dim
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); for (let i = k; i < route.length; i++) ctx.lineTo(...P(route[i])); ctx.stroke();
+    ctx.setLineDash([]);
+    // covered: solid ink, bg underlay so it reads over the dots
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = p.bg; ctx.lineWidth = 3.2;
+    ctx.beginPath(); for (let i = 0; i <= k; i++) ctx.lineTo(...P(route[i])); ctx.stroke();
+    ctx.strokeStyle = p.ink; ctx.lineWidth = 1.1;
+    ctx.beginPath(); for (let i = 0; i <= k; i++) ctx.lineTo(...P(route[i])); ctx.stroke();
+    // km markers
+    for (let km = 1; km < TOTAL_KM; km++) {
+      const [x, y] = P(route[idxAt(km / TOTAL_KM)]), done = km / TOTAL_KM <= f;
+      ctx.fillStyle = done ? p.ink : p.dim; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      const dx = x - w * .52, dy = y - h * .54, n = Math.hypot(dx, dy) || 1;
+      viz.text(g, String(km), x + dx / n * 9, y + dy / n * 8, done ? p.ink : p.dim, "center", "middle", true);
+    }
+    // start / finish
+    const [sx, sy] = P(route[0]);
+    ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.strokeRect(viz.snap(g, sx - 4), viz.snap(g, sy - 4), 8, 8);
+    viz.text(g, "S/F", sx + 8, sy + 10, p.ink, "left", "middle", true);
+    // runner
+    const [rx, ry] = P(route[k]);
+    const pulse = (t * .8) % 1;
+    ctx.strokeStyle = p.accent; ctx.lineWidth = g.hair; ctx.globalAlpha = 1 - pulse;
+    ctx.beginPath(); ctx.arc(rx, ry, 4 + pulse * 9, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.fillStyle = p.accent; ctx.fillRect(rx - 2.5, ry - 2.5, 5, 5);
+    // tarn label
+    viz.text(g, "Tarn", TARN.x / ASP * w, TARN.y * h, p.dim, "center", "middle");
+    // frame annotations
+    viz.text(g, "47.0712N  8.3394E", 5, 8, p.dim, "left", "middle", true);
+    const ax = w - 12;
+    viz.line(g, viz.snap(g, ax), 18, viz.snap(g, ax), 30, p.ink);
+    ctx.fillStyle = p.ink; ctx.beginPath(); ctx.moveTo(ax - 3, 22); ctx.lineTo(ax, 16); ctx.lineTo(ax + 3, 22); ctx.fill();
+    viz.text(g, "N", ax, 8, p.ink, "center", "middle", true);
+    const pxPerKm = (routeLen / ASP * w) / TOTAL_KM * .82, bx = 6, by = viz.snap(g, h - 8);
+    viz.line(g, bx, by, bx + pxPerKm, by, p.ink);
+    viz.line(g, viz.snap(g, bx), by - 3, viz.snap(g, bx), by, p.ink);
+    viz.line(g, viz.snap(g, bx + pxPerKm / 2), by - 2, viz.snap(g, bx + pxPerKm / 2), by, p.dim);
+    viz.line(g, viz.snap(g, bx + pxPerKm), by - 3, viz.snap(g, bx + pxPerKm), by, p.ink);
+    viz.text(g, "1 km", bx + pxPerKm + 5, by - 2, p.dim, "left", "middle", true);
+    const cur = elevSeries[Math.round(f * 159)], nxt = elevSeries[Math.min(159, Math.round(f * 159) + 3)];
+    const grade = ((nxt - cur) / ((3 / 159) * TOTAL_KM * 1000)) * 100;
+    viz.text(g, "Alt " + cur + " m  grd " + (grade >= 0 ? "+" : "") + grade.toFixed(1) + "%", w - 5, h - 8, p.ink, "right", "middle", true);
+  }
+
+  function renderSplits(curKm, curSec, curHr) {
+    const fastest = Math.min(...SPLITS.map((s) => s[0])), slowest = Math.max(...SPLITS.map((s) => s[0]));
+    const norm = (s) => clamp(.25 + .7 * (slowest + 8 - s) / (slowest + 8 - fastest + 4), .05, 1);
+    const eAt = (km) => elevSeries[Math.min(159, Math.round((km / TOTAL_KM) * 159))];
+    let html = '<span class="h">KM</span><span class="h">Pace</span><span class="h"></span><span class="h r">HR</span><span class="h r">±M</span>';
+    const rows = SPLITS.slice(-9);
+    const first = SPLITS.length - rows.length + 1;
+    rows.forEach(([s, hr], i) => {
+      const km = first + i, de = eAt(km) - eAt(km - 1);
+      html += `<span>${String(km).padStart(2, "0")}</span><span>${mmss(s)}</span><i style="--v:${norm(s).toFixed(3)}"></i><span class="r">${hr}</span><span class="r">${de >= 0 ? "+" : ""}${de}</span>`;
+    });
+    const frac = dist - Math.floor(dist), pc = curSec / Math.max(frac, .01);
+    const de = eAt(dist) - eAt(Math.floor(dist));
+    html += `<span class="now">${String(curKm).padStart(2, "0")}</span><span class="now">${frac < .05 ? "-:--" : mmss(pc)}</span><i class="now" style="--v:${frac.toFixed(3)}"></i><span class="r now">${curHr}</span><span class="r now">${de >= 0 ? "+" : ""}${de}</span>`;
+    $("splits").innerHTML = html;
+    const bi = SPLITS.findIndex((s) => s[0] === fastest);
+    $("best").textContent = "Best " + mmss(fastest) + " · km " + String(bi + 1).padStart(2, "0");
+  }
+
+  iuLoop((frame, t) => {
+    if (t0 === null) { t0 = t; lastT = t; }
+    const dt = Math.min(.25, t - lastT); lastT = t;
+    const rt = t - t0;
+
+    drawTerrain();
+
+    // advance the run
+    for (let n = iuEvery(.1); n > 0; n--) { paceHist.push(paceAt(rt)); paceHist.shift(); ghostHist.push(ghostAt(rt)); ghostHist.shift(); }
+    const curPace = paceHist.slice(-6).reduce((a, b) => a + b, 0) / 6;
+    elapsed += dt; dist += dt / (curPace * 60);
+    const hr = Math.round(162 + 2.2 * Math.sin(rt / 7) + Math.sin(rt * 1.3));
+    const zi = hr < 115 ? 0 : hr < 134 ? 1 : hr < 153 ? 2 : hr < 172 ? 3 : 4;
+    zoneSec[zi] += dt;
+    let rolled = false;
+    if (Math.floor(dist) >= SPLITS.length + 1) { // split rolled over
+      const s = elapsed - doneSec; SPLITS.push([Math.round(s), hr]); doneSec += s; rolled = true;
+    }
+    const curKm = SPLITS.length + 1, curSec = elapsed - doneSec, f = dist / TOTAL_KM;
+
+    // readouts
+    const tenth = Math.floor((elapsed % 1) * 10);
+    $("el").innerHTML = mmss(elapsed) + '<span class="lo">.' + tenth + "</span>";
+    const dd = dist.toFixed(2).split(".");
+    $("dist").innerHTML = dd[0] + '<span class="lo">.' + dd[1] + '</span><span class="unit">km</span>';
+    $("pace").innerHTML = paceStr(curPace) + '<span class="unit">/km</span>';
+    $("avg").innerHTML = paceStr(elapsed / 60 / dist) + '<span class="unit">/km</span>';
+    $("spn").textContent = curKm; $("spt").textContent = mmss(curSec);
+    $("mov").textContent = mmss(elapsed - paused);
+    $("lap").textContent = "Lap " + curKm;
+    $("kmf").textContent = String(curKm).padStart(2, "0");
+    $("rec").style.visibility = (rt % 1.2) < .9 ? "visible" : "hidden";
+    $("hr").innerHTML = hr + '<span class="unit">bpm</span>';
+    $("hrp").textContent = Math.round(hr / 191 * 100) + "%";
+    if (iuEvery(.5)) $("cad").textContent = 177 + Math.round(Math.sin(rt / 3) * 1.4 + .4);
+    $("kmc").textContent = String(Math.floor(dist)).padStart(2, "0") + "/12 km";
+
+    drawRoute(f, rt);
+
+    // pace: faster at the top (min > max flips the axis)
+    viz.linePlot($("pacep"), [paceHist, ghostHist], {
+      min: 5.24, max: 4.94,
+      yTicks: [5 + 10 / 60, 5.0], format: (v) => paceStr(v),
+      refLines: [{ value: 5.083, label: "Tgt 5:05" }],
+    });
+
+    if (iuEvery(1 / 15)) {
+      viz.linePlot($("elev"), [elevSeries], {
+        fill: true, min: elevMin - 6, max: elevMax + 6,
+        yTicks: [.35, .8].map((q) => Math.round((elevMin + (elevMax - elevMin) * q) / 10) * 10), format: (v) => v + "",
+        xTicks: [{ at: 0, label: "0" }, { at: .25, label: "3" }, { at: .5, label: "6" }, { at: .75, label: "9" }, { at: 1, label: "12 km" }],
+        playhead: f,
+      });
+      $("elevmeta").textContent = elevMin + "-" + elevMax + " m · +" + gain + " m";
+    }
+
+    const zmax = Math.max(...zoneSec) * 1.08;
+    viz.bars($("zones"), zoneSec.map((s) => s / zmax), { accentIndex: zi, gap: 4 });
+    $("zlab").innerHTML = zoneSec.map((s, i) => `<span class="${i === zi ? "on" : ""}">${ZN[i]}<br>${mmss(s)}</span>`).join("");
+
+    if (rolled || iuEvery(.1)) renderSplits(curKm, curSec, hr);
+  });
+</script>
+</body>
+</html>

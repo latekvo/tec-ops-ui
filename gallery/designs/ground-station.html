@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ground station</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 1.38fr 1fr 404px; grid-template-rows: 500px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  body > .iu-panel { min-height: 0; overflow: hidden; }
+  #map { grid-column: 1 / 3; grid-row: 1; }
+  #ant { grid-column: 3; grid-row: 1; }
+  #plan { grid-column: 1; grid-row: 2; }
+  #cmd { grid-column: 2; grid-row: 2; }
+  #link { grid-column: 3; grid-row: 2; }
+  .iu-viz > .iu-chip.tl { top: 4px; left: 4px; }
+  .iu-viz > .iu-chip.tr { top: 4px; right: 4px; }
+  .iu-viz > .iu-chip.br { bottom: 4px; right: 4px; }
+  .iu-log { line-height: 14px; }
+  .iu-log > .is-tx { color: var(--accent) !important; }
+  .iu-log > .is-done { color: var(--dim); }
+  .iu-log > .is-nak { color: var(--hi) !important; }
+  .num-time { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body class="iu">
+
+  <!-- ground track -->
+  <article class="iu-panel" id="map">
+    <header class="iu-head">Ground track</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">UTC · 2026-351</span><span class="iu-num num-time" id="g-utc">14:22<span class="lo">:07</span></span></div>
+      <div class="iu-metric"><span class="iu-label" id="g-next-l">Next AOS · KST-2 · FBK</span><span class="iu-num num-time" id="g-next">T-38<span class="lo">:12</span></span></div>
+      <div class="iu-metric"><span class="iu-label">In contact</span><span class="iu-num" id="g-contact">2<span class="lo">/6</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Subsolar</span><span class="iu-num" id="g-sun">-23.4<span class="unit">deg</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Passes today</span><span class="iu-num">38<span class="lo">/52</span></span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="g-base"></canvas><canvas id="g-over"></canvas><span class="iu-chip tl">Equirect · mask 5° · 550 km</span><span class="iu-chip tr">Sim ×10</span></div>
+    <dl class="iu-tblock"><div><dt>Network</dt><dd>6 vehicles · 6 stations</dd></div><div><dt>TRN-1A rev</dt><dd id="g-rev">18 204 · 0.62</dd></div><div><dt>TRN-1A period</dt><dd>95.4 min</dd></div><div><dt>Sheet</dt><dd>1/5</dd></div><div><dt>Id</dt><dd>GT-351</dd></div></dl>
+  </article>
+
+  <!-- antenna -->
+  <article class="iu-panel" id="ant">
+    <header class="iu-head">Antenna</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Azimuth</span><span class="iu-num" id="a-az">214<span class="lo">.6</span><span class="unit">deg</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Elevation</span><span class="iu-num" id="a-el">38<span class="lo">.2</span><span class="unit">deg</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Range</span><span class="iu-num" id="a-rng">1284<span class="unit">km</span></span></div>
+    </div>
+    <div class="iu-section" style="flex: 1 1 0; min-height: 0">
+      <div class="iu-section-head"><span>Sky · TRN-1A</span><span id="a-max">Max 56° · 14:25:30</span></div>
+      <div class="iu-viz is-fill"><canvas id="a-polar"></canvas></div>
+    </div>
+    <div class="iu-params">
+      <div class="iu-param" id="a-azr"><span class="k">Az rate</span><span class="v">1.82<small>°/s</small></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="a-elr"><span class="k">El rate</span><span class="v">0.41<small>°/s</small></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="a-err" style="--v: .06"><span class="k">Trk error</span><span class="v">0.03<small>°</small></span><span class="iu-track"></span></div>
+      <div class="iu-param" style="--v: .28"><span class="k">Wind</span><span class="v">7.4<small>m/s</small></span><span class="iu-track"></span></div>
+      <div class="iu-param" style="--v: .5"><span class="k">Pol</span><span class="v">RHCP</span><span class="iu-track"></span></div>
+      <div class="iu-param" style="--v: .72"><span class="k">Feed</span><span class="v">-18.6<small>°C</small></span><span class="iu-track"></span></div>
+    </div>
+    <div class="iu-seg"><button>Stow</button><button>Manual</button><button>Program</button><button class="is-on">Autotrack</button></div>
+    <dl class="iu-tblock"><div><dt>Dish</dt><dd>KIR 13 m</dd></div><div><dt>Pass</dt><dd>P-07</dd></div><div><dt>LOS in</dt><dd id="a-los">05:12</dd></div><div><dt>Sheet</dt><dd>2/5</dd></div><div><dt>Id</dt><dd>ANT-2</dd></div></dl>
+  </article>
+
+  <!-- pass plan -->
+  <article class="iu-panel" id="plan">
+    <header class="iu-head">Pass plan</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Passes</span><span class="iu-num" id="p-count">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Contact</span><span class="iu-num" id="p-min">0<span class="unit">min</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Conflicts</span><span class="iu-num" id="p-cfl">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Below 10°</span><span class="iu-num" id="p-low">0<span class="unit">skip</span></span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="p-gantt"></canvas></div>
+    <nav class="iu-ttabs"><button class="is-on">All bands</button><button>S-band</button><button>X-band</button><button>UHF</button><span style="margin-left:auto" class="iu-dim">Height = elevation · hollow = unscheduled</span></nav>
+    <dl class="iu-tblock"><div><dt>Window</dt><dd>13:30 - 19:30 UTC</dd></div><div><dt>Done</dt><dd id="p-done">03/14</dd></div><div><dt>Sheet</dt><dd>3/5</dd></div><div><dt>Id</dt><dd>PP-07</dd></div></dl>
+  </article>
+
+  <!-- command queue -->
+  <article class="iu-panel" id="cmd">
+    <header class="iu-head">Command queue</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Queued</span><span class="iu-num" id="c-q">18</span></div>
+      <div class="iu-metric"><span class="iu-label">Acked</span><span class="iu-num" id="c-ack">39<span class="lo">/41</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Window</span><span class="iu-num num-time" id="c-win">05<span class="lo">:12</span></span></div>
+    </div>
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Uplink · S-band 2 kbps</span><span>Seq · cmd · state</span></div>
+      <div class="iu-log" id="c-log"></div>
+    </div>
+    <div class="iu-section" style="margin-top: auto">
+      <div class="iu-section-head"><span>On board</span><span>%</span></div>
+      <div class="iu-meters" id="c-meters"></div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Vehicle</dt><dd>TRN-1A</dd></div><div><dt>ATS block</dt><dd id="c-blk">351B · 0/4</dd></div><div><dt>Sheet</dt><dd>4/5</dd></div><div><dt>Id</dt><dd>CQ-31</dd></div></dl>
+  </article>
+
+  <!-- link -->
+  <article class="iu-panel" id="link">
+    <header class="iu-head">Downlink</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">SNR</span><span class="iu-num" id="l-snr">11<span class="lo">.8</span><span class="unit">dB</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Doppler</span><span class="iu-num" id="l-dop">-41<span class="lo">.3</span><span class="unit">kHz</span></span></div>
+      <div class="iu-metric"><span class="iu-label">BER</span><span class="iu-num" id="l-ber">3.2<span class="lo">e-7</span></span></div>
+    </div>
+    <div class="iu-section" style="flex: 1 1 0; min-height: 0">
+      <div class="iu-section-head"><span>Waterfall · ±250 kHz</span><span id="l-wf">8PSK · 150 Msps</span></div>
+      <div class="iu-viz is-fill" style="--h: 70px"><canvas id="l-wfall"></canvas></div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-section"><div class="iu-section-head"><span>Doppler · pass</span><span>kHz</span></div><div class="iu-viz" style="--h: 40px"><canvas id="l-dplot"></canvas></div></div>
+      <div class="iu-section"><div class="iu-section-head"><span>Eb/N0 · 60 s</span><span id="l-ebn0">8.8</span></div><div class="iu-viz" style="--h: 40px"><canvas id="l-ebplot"></canvas></div></div>
+    </div>
+    <div class="iu-meters" id="l-locks"></div>
+    <dl class="iu-tblock"><div><dt>Freq</dt><dd>X 8212.5 MHz</dd></div><div><dt>VC-3 frames</dt><dd id="l-frames">00 000 000</dd></div><div><dt>Lost</dt><dd id="l-lost">000</dd></div><div><dt>Sheet</dt><dd>5/5</dd></div><div><dt>Id</dt><dd>RX-X1</dd></div></dl>
+  </article>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const tok = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  let probe;
+  const rgbOf = (c) => { probe ||= document.createElement("canvas").getContext("2d"); probe.fillStyle = "#000"; probe.fillStyle = c; const s = probe.fillStyle;
+    return s[0] === "#" ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number); };
+  const rnd = viz.seeded(351);
+  const pad2 = (n) => String(Math.floor(n)).padStart(2, "0");
+  const hms = (t) => { t = ((t % 86400) + 86400) % 86400; return [t / 3600, (t / 60) % 60, t % 60].map(pad2); };
+  const mmss = (s) => { s = Math.max(0, s); return [pad2(s / 60), pad2(s % 60)]; };
+
+  // Natural Earth 1:110m land, rasterised to 1° cells: rows from 90N, run lengths (base36 pairs) alternating sea/land
+  const LAND_RLE = "a0,a0,a0,a0,a0,a0,3x0c5r,2m02010l0f0p5m,2h0p041302095c,2c07060d031f0z0201030m0415062a,2d0l081b0u0802041w0728,1v03050501030304010d021h0w07290523,1p0304010g01060a091e0x040401280223,1m04080207030205020a091d2e040w0b1w,1r07010305030202010601050m1325060r0o0n080z,1u020m0601010p1124030r0o1y,1k080902040401050203020201030m0z23030o0w010504040d0311,1j060109010303050102040903010m0x22040d04081c0a060z,00011j04010e05030103030g01010h0x22040c040102011h03010202010d0t,0j0a110b0704030k0e0t02011b071006012e0k,0h0o040f030e030401040504050a0d02010r160f0r040306012m020802,00010c1h060307010306020506070g0o180m0e02030a0205012x,00040c240106040202090a0l1b0r0302020p022x,0005010306010227090c090i1c0k0206030s012z,0107042901010b0603020a0d0h090q0a030a053w,0601080103210204040301080e0b0j070q0a030b023x02,0802091y0502020109070e0a1e0b024d01,0f210802040107030h071d0c034c010101,0e200g060n061c0c043s0203020907,0f0h021g0g080o031c0d043p070909,0i0802020a190h0903021x0d0702013d020405030h,0n030g190f0a01041m020903020607390i030i,0m0201030i150g0f1k040c010105050101380h060h,0k020q180b0f1k030b03010405390i070h,0h020t1a080i1i040a02010307370j070i,0f010x1d020n1c0302030a01060301390j050j,1b01031b030n1b030303073q01010d040k,1g1a030n1b020306023t01010d020m,1g1c010m01011f05033t01010e010m,1g01011u02021f02043w010210,1h02011l0302040201011g3y020210,1l1i010306061c41020111,1k01011l090101011e3y030111,1k1n010102011m0x0103030c032d040210,1k1r1o0e010g0302020b052c17,1k1k02021r0d030e0909032e060111,1k1i1q0303090304020c0c08032c06040z,1k1h1q0c0803040a0e060526090410,1k1h1q0b0a0403090405040805241e,1k1e1t0a0702050301050201020l031w01070b0212,1k1e1t09080206010303030n041u030102030c0212,1l1c1u090l03030m051s07030c0113,1l1b1v080e020602040n041t01020403090313,1m1a1y01060a0b0106020102022d0503070513,1n191y01030d0p2c0702040813,1o171y0h0q2c06010403010217,1q131z0j0o2e09041a,1r111z0o06020c2e09021c,1r02010x1z0q04070301042f08011d,1s01020w1z0t012t1n,1t01020h040206021z16010f02201m,1u01010g0d021y19010d031z1m,1t03010e0e031v1a030d041w1n,1v01030c0f0201011s1c020e071r1o,1w01020c0g011t1e020d0101071o1p,1w01030a2b1e020e03030a1g02011m,21092a1g030k091d03011n,22080e0101031r1g030l0a0l010n05011n,23080i021o1i020k0b0h050g01021x,220907030a021n1h030j0e0e060e21,0o011e0905040e031i1h040h0f0c090c03021x,240902050e0601011e1i030g0g0b0a0c03011y,270d201j030d0i0a0b0d0d021m,290b1z1k040a0k090c0e0c021m,2f091v1l03090m060i0b0b021m,2g091u1m02060p060i0b0b021m,2i061v1n01040s050i0b0d021k,2l041u1o0w050i0202070f011j,2m020b011k1n06020p040j0103060d0102011i,2m0307040105020101011a1n01060p040i0105030c011o,2o0202010304010a1b1t0p0301010h0106010c0106011i,2o04020i1b1r0r0102010h020n0101011i,2r01020j1a1r0u020h010m0101031h,2v0j1b1o0v020i020e0206011j,2u0p170a05181f030d031p,2v0p18010d161c0203020b051p,2v0q1p111e0202020a041r,2t0s1p101g02020207071q,2t0t1n101i03010105090a011f,2s0u1n0y1k040609020404011f,2s0v1m0x1m0405090e011b,2r101i0x1n030607020309031a,2r1001011h0v1o05040702030b01020414,2s151e0t1q0408020301010104010301020a11,2r171d0s1s030g010d090z,2r1a1b0r1t020g010b010308020101020s,2r1a1b0r1v030p01030a07010o,2s191c0q1w060p090b010l,2t181c0q230102020101010103010d0303020w,2t171d0r270104010m020b020i,2u161d0r32010t,2v141f0q2k01090111,2v131f0s08012906050111,2w111g0s08012806060210,2w111f0t07022402010706030z,2x101f0s0703220c06030z,2z0y1f0s0406220e03050l010b01,310w1f0q0605210i01050w0101,320u1g0o0805210o0y,320u1h0m0905200q0x,320u1h0m09051x0v0f010f,320t1j0l08051v0y0g010e,320s1k0m07051u100u,320p1n0l09041u110t,310o1q0k09031u130s,310n1r0i0c011w130r,310m1s0i28140r,310m1s0i29130r,310m1t0g2b130q,310l1v0e2c120r,300m1v0e2c120r,300l1x0c2e110r,310j1y0b2f0a080i0s,300j1z092g090b02010d0t,300e010321022n030g01010e0t,2z0g5f0c0n0106,2z0g5h0a0o0105,2y0h5h0a0p0104,2z0e5m0101020s0302,2z0b6k0303,2y0c6l0203,2y095u030o02010104,2y0b5s030n0306,2z085v010n0307,2y096h0309,2x086i0409,2x086j020a,2x096u,2w096v,2w083t0132,2x066x,2x0608036m,2y046y,2y066w,30066u,33016w,a0,a0,a0,a0,a0,a0,a0,3d026l,3a016p,38015i0118,35033706180406040f0618,3403350c0m1s0y,3403300q0a1z0u,300202052n06020u07290m,300301061w04020a0218052g0j,2x0701061e020223042r09,35061c5409,1h0202020i05030a0403050c19550b,180a0103020701010a121b520e,0y291a530g,0y24165c0g,0m2b175g0g,0g0304270t05085n0d,0i030a200q080d5b0j,0x22070606080g5a0k,0p2i0o5m0j,0r2m04630g,0q8z0b,000501070k9102,000v0194,00a0,00a0,00a0,00a0";
+  const LAND = new Uint8Array(360 * 180);
+  LAND_RLE.split(",").forEach((row, r) => { let c = 0, on = 0; for (let i = 0; i < row.length; i += 2) { const n = parseInt(row.slice(i, i + 2), 36); if (on) LAND.fill(1, r * 360 + c, r * 360 + c + n); c += n; on ^= 1; } });
+  const isLand = (lat, lon) => LAND[Math.min(179, Math.max(0, Math.floor(90 - lat))) * 360 + ((Math.floor(lon + 180) % 360) + 360) % 360];
+  const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vnoise = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, s = (t) => t * t * (3 - 2 * t);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * s(u) + (c - a) * s(v) + (a - b - c + d) * s(u) * s(v); };
+
+  // ---------- orbits: circular, two-body, spherical Earth ----------
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI, RE = 6371, MU = 398600.4418, WE = 2 * Math.PI / 86164.1, C = 299792.458;
+  const stations = [
+    { code: "SVB", lat: 78.23, lon: 15.39 }, { code: "KIR", lat: 67.86, lon: 20.96 }, { code: "FBK", lat: 64.86, lon: -147.85 },
+    { code: "HBK", lat: -25.89, lon: 27.69 }, { code: "AUS", lat: -23.76, lon: 133.88 }, { code: "SCL", lat: -33.15, lon: -70.67 },
+  ];
+  const KIR = stations[1];
+  function dest(lat, lon, brg, km) {
+    const d = km / RE, b = brg * D2R, p1 = lat * D2R, l1 = lon * D2R;
+    const p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b));
+    const l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2));
+    return [p2 * R2D, ((l2 * R2D + 540) % 360) - 180];
+  }
+  function makeSat(code, incDeg, alt, epoch, lat, lon, asc) {
+    const a = RE + alt, inc = incDeg * D2R;
+    let u = Math.asin(clamp(Math.sin(lat * D2R) / Math.sin(inc), -1, 1));
+    if (!asc) u = Math.PI - u;
+    return { code, inc, alt, n: Math.sqrt(MU / a ** 3), u0: u, om: lon * D2R - Math.atan2(Math.sin(u) * Math.cos(inc), Math.cos(u)), epoch };
+  }
+  function subpoint(s, t) {
+    const u = s.u0 + s.n * (t - s.epoch);
+    const lon = Math.atan2(Math.sin(u) * Math.cos(s.inc), Math.cos(u)) + s.om - WE * (t - s.epoch);
+    return [Math.asin(Math.sin(u) * Math.sin(s.inc)) * R2D, ((((lon * R2D) + 180) % 360) + 360) % 360 - 180];
+  }
+  function look(st, lat, lon, alt) {
+    const p1 = st.lat * D2R, p2 = lat * D2R, dl = (lon - st.lon) * D2R;
+    const g = Math.acos(clamp(Math.sin(p1) * Math.sin(p2) + Math.cos(p1) * Math.cos(p2) * Math.cos(dl), -1, 1));
+    const az = Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl));
+    const r = RE + alt;
+    return { az: (az * R2D + 360) % 360, el: Math.atan2(Math.cos(g) - RE / r, Math.sin(g)) * R2D, range: Math.sqrt(RE * RE + r * r - 2 * RE * r * Math.cos(g)) };
+  }
+  const lookAt = (s, st, t) => { const [la, lo] = subpoint(s, t); return look(st, la, lo, s.alt); };
+
+  // TRN-1A is the live pass: closest approach 330 km WSW of Kiruna at 14:25:30
+  const TCA = 14 * 3600 + 25 * 60 + 30;
+  const [tla, tlo] = dest(KIR.lat, KIR.lon, 249, 330);
+  const sats = [
+    makeSat("TRN-1A", 97.6, 540, TCA, tla, tlo, true),
+    makeSat("KST-2", 53.0, 550, TCA, 18, -128, true),
+    makeSat("ORC-3", 97.4, 600, TCA, -41, 96, false),
+    makeSat("PKA-12", 45.0, 480, TCA, 22, 58, false),
+    makeSat("LMN-7", 86.4, 780, TCA, 52, -62, true),
+    makeSat("SKA-5", 66.0, 1200, TCA, -12, 168, true),
+  ];
+  const TRN = sats[0];
+  let AOS = TCA, LOS = TCA;
+  while (lookAt(TRN, KIR, AOS - 1).el > 0) AOS--;
+  while (lookAt(TRN, KIR, LOS + 1).el > 0) LOS++;
+  const rangeRate = (t) => (lookAt(TRN, KIR, t + .5).range - lookAt(TRN, KIR, t - .5).range); // km/s
+  const F0 = 8212.5e3; // kHz
+  const doppler = (t) => -rangeRate(t) / C * F0;
+  const passCurve = Array.from({ length: 140 }, (_, i) => doppler(AOS + (LOS - AOS) * i / 139));
+  const maxEl = lookAt(TRN, KIR, TCA).el;
+  $("a-max").textContent = `Max ${maxEl.toFixed(0)}° · ${hms(TCA).join(":")}`;
+
+  // ---------- pass plan: every station x vehicle over the window, 5° mask ----------
+  const W0 = 13.5 * 3600, W1 = 19.5 * 3600, MASK = 5;
+  const passes = [];
+  for (const s of sats) for (const st of stations) {
+    let cur = null;
+    for (let t = W0 - 1200; t <= W1 + 1200; t += 15) {
+      const el = lookAt(s, st, t).el;
+      if (el > MASK) { cur ||= { sat: s.code, st: st.code, aos: t, max: 0, tmax: t }; if (el > cur.max) { cur.max = el; cur.tmax = t; } cur.los = t; }
+      else if (cur) { passes.push(cur); cur = null; }
+    }
+    if (cur) passes.push(cur);
+  }
+  const inWin = passes.filter((p) => p.los > W0 && p.aos < W1);
+  inWin.forEach((p) => { p.sched = p.max >= 10; p.live = p.sat === "TRN-1A" && p.st === "KIR" && p.aos <= TCA && p.los >= TCA; });
+  // one antenna per station: a later overlapping scheduled pass is a conflict
+  let conflicts = 0;
+  for (const st of stations) {
+    const ps = inWin.filter((p) => p.st === st.code && p.sched).sort((a, b) => a.aos - b.aos);
+    for (let i = 1; i < ps.length; i++) if (ps[i].aos < ps[i - 1].los) { ps[i].cfl = true; conflicts++; }
+  }
+  $("p-count").textContent = inWin.filter((p) => p.sched).length;
+  $("p-min").innerHTML = `${Math.round(inWin.filter((p) => p.sched).reduce((m, p) => m + (p.los - p.aos) / 60, 0))}<span class="unit">min</span>`;
+  $("p-cfl").textContent = conflicts;
+  $("p-low").innerHTML = `${inWin.filter((p) => !p.sched).length}<span class="unit">skip</span>`;
+
+  // ---------- map ----------
+  const LAT_TOP = 84, LAT_BOT = -58;
+  const mx = (lon, w) => ((lon + 180) / 360) * w, my = (lat, h) => ((LAT_TOP - lat) / (LAT_TOP - LAT_BOT)) * h;
+  function sunAt(t) { const dec = -23.38, lon = -((t / 3600) - 12) * 15; return { dec, lon: ((lon + 540) % 360) - 180 }; }
+  const cosZ = (lat, lon, sun) => Math.sin(lat * D2R) * Math.sin(sun.dec * D2R) + Math.cos(lat * D2R) * Math.cos(sun.dec * D2R) * Math.cos((lon - sun.lon) * D2R);
+
+  function mapBase(cv, t) { // land as halftone (relief noise, dimmer on the night side), sea as a faint dot lattice, graticule
+    const sun = sunAt(t);
+    viz.halftone(cv, (u, v) => {
+      const lon = -180 + u * 360, lat = LAT_TOP - v * (LAT_TOP - LAT_BOT), day = cosZ(lat, lon, sun) > -0.05;
+      if (!isLand(lat, lon)) return day ? .05 : 0;
+      const relief = .42 + .4 * vnoise(lon / 9, lat / 7) + .12 * vnoise(lon / 2.5, lat / 2.5);
+      return day ? relief : relief * .42;
+    }, { cell: 4 });
+    // halftone already drew; graticule and terminator go on top without clearing
+    const ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1, w = cv.width / dpr, h = cv.height / dpr, p = viz.palette(cv);
+    const G = { ctx, dpr, w, h, p, hair: 1 / dpr };
+    ctx.font = `9px ${p.mono}`;
+    for (let lon = -150; lon <= 150; lon += 30) { const x = viz.snap(G, mx(lon, w)); viz.line(G, x, 0, x, h, p.line); viz.text(G, (lon < 0 ? -lon + "W" : lon ? lon + "E" : "0"), x + 2, h - 6, p.dim, "left", "middle", true); }
+    for (let lat = -30; lat <= 60; lat += 30) { const y = viz.snap(G, my(lat, h)); viz.line(G, 0, y, w, y, p.line); viz.text(G, (lat < 0 ? -lat + "S" : lat ? lat + "N" : "EQ"), 3, y - 6, p.dim, "left", "middle", true); }
+    // terminator
+    ctx.strokeStyle = p.dim; ctx.lineWidth = G.hair; ctx.setLineDash([3, 3]); ctx.beginPath();
+    let prev = null;
+    for (let i = 0; i <= 360; i++) {
+      const lon = -180 + i, lat = Math.atan(-Math.cos((lon - sun.lon) * D2R) / Math.tan(sun.dec * D2R)) * R2D;
+      const x = mx(lon, w), y = my(lat, h);
+      if (prev === null) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      prev = y;
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // polyline in map space, broken where it wraps the antimeridian
+  function geoPath(ctx, pts, w, h) {
+    ctx.beginPath();
+    let px = null;
+    for (const [lat, lon] of pts) {
+      const x = mx(lon, w), y = my(lat, h);
+      if (px === null || Math.abs(x - px) > w / 2) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      px = x;
+    }
+  }
+  const footprint = (st, ang) => Array.from({ length: 97 }, (_, i) => dest(st.lat, st.lon, i * 3.75, ang * D2R * RE));
+  const maskAngle = (alt, el) => (Math.acos((RE / (RE + alt)) * Math.cos(el * D2R)) - el * D2R) * R2D;
+  const stFoot = stations.map((st) => footprint(st, maskAngle(550, MASK)));
+
+  function mapOver(cv, t, live) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, hi = tok(cv, "--hi");
+    stations.forEach((st, i) => {
+      const on = live && st.code === "KIR";
+      ctx.strokeStyle = on ? p.ink : p.dim; ctx.lineWidth = on ? 1 : g.hair; ctx.setLineDash(on ? [] : [2, 3]);
+      geoPath(ctx, stFoot[i], w, h); ctx.stroke(); ctx.setLineDash([]);
+    });
+    sats.forEach((s, k) => {
+      const past = [], next = [];
+      for (let dt = -1800; dt <= 0; dt += 30) past.push(subpoint(s, t + dt));
+      for (let dt = 0; dt <= 4200; dt += 30) next.push(subpoint(s, t + dt));
+      ctx.lineWidth = k === 0 ? 1 : g.hair;
+      ctx.strokeStyle = k === 0 ? hi : p.ink; geoPath(ctx, past, w, h); ctx.stroke();
+      ctx.strokeStyle = k === 0 ? p.ink : p.dim; ctx.setLineDash([2, 3]); geoPath(ctx, next, w, h); ctx.stroke(); ctx.setLineDash([]);
+    });
+    for (const st of stations) {
+      const x = mx(st.lon, w), y = my(st.lat, h), on = live && st.code === "KIR";
+      ctx.fillStyle = on ? hi : p.ink; ctx.fillRect(Math.round(x) - 2.5, Math.round(y) - 2.5, 5, 5);
+      if (!on) { ctx.fillStyle = p.bg; ctx.fillRect(Math.round(x) - 1.5, Math.round(y) - 1.5, 3, 3); }
+      viz.text(g, st.code, x + 6, y + (st.code === "SVB" ? 3 : 0), on ? hi : p.ink, "left", "middle", true);
+    }
+    sats.forEach((s, k) => {
+      const [la, lo] = subpoint(s, t), x = mx(lo, w), y = my(la, h), col = k === 0 ? p.accent : p.ink;
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke();
+      if (k === 0) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI * 2); ctx.fill(); }
+      const left = k === 0 || x > w - 60;
+      viz.text(g, s.code, x + (left ? -8 : 8), y + 9, col, left ? "right" : "left", "middle", true);
+    });
+  }
+
+  // ---------- polar sky plot ----------
+  const skyTrack = Array.from({ length: 160 }, (_, i) => { const t = AOS + (LOS - AOS) * i / 159; return { t, ...lookAt(TRN, KIR, t) }; });
+  const horizon = Array.from({ length: 72 }, (_, i) => .8 + 9 * Math.pow(vnoise(i / 4, 3), 2) * (i > 44 && i < 60 ? 1.5 : .6)); // terrain mask, 5° az bins
+  function polar(cv, t, boresight) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, hi = tok(cv, "--hi"), dim = rgbOf(p.dim);
+    const cx = w / 2, cy = h / 2 + 2, R = Math.min(w, h) / 2 - 16;
+    const xy = (az, el) => { const r = R * (90 - el) / 90; return [cx + r * Math.sin(az * D2R), cy - r * Math.cos(az * D2R)]; };
+    const img = ctx.createImageData(g.W, g.H), d = img.data;
+    for (let y = 0; y < g.H; y += g.cell) for (let x = 0; x < g.W; x += g.cell) {
+      const dx = x / g.dpr - cx, dy = y / g.dpr - cy, r = Math.hypot(dx, dy);
+      if (r > R || r < R * .8) continue;
+      const el = 90 * (1 - r / R), az = (Math.atan2(dx, -dy) * R2D + 360) % 360, m = horizon[Math.floor(az / 5) % 72];
+      if (el < m && viz.quant(.55, viz.bayer(g, x, y), 2)) viz.put(d, g, x, y, dim, 255);
+    }
+    ctx.putImageData(img, 0, 0);
+    for (const el of [0, 30, 60]) { ctx.strokeStyle = el ? p.line : p.dim; ctx.lineWidth = g.hair; ctx.beginPath(); ctx.arc(cx, cy, R * (90 - el) / 90, 0, Math.PI * 2); ctx.stroke(); }
+    for (let az = 0; az < 360; az += 30) { const [x0, y0] = xy(az, 90), [x1, y1] = xy(az, 0); viz.line(g, x0, y0, x1, y1, p.line); }
+    for (let az = 0; az < 360; az += 10) { const [x0, y0] = xy(az, 0), [x1, y1] = xy(az, az % 30 ? -2 : -4); viz.line(g, x0, y0, x1, y1, p.dim); }
+    [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([s, az]) => { const r = R + 10; viz.text(g, s, cx + r * Math.sin(az * D2R), cy - r * Math.cos(az * D2R), p.ink, "center", "middle"); });
+    for (const el of [30, 60]) { const [x, y] = xy(45, el); viz.text(g, el, x + 3, y - 4, p.dim, "left", "middle", true); }
+    // predicted pass: flown solid, ahead dashed
+    const k = skyTrack.findIndex((s) => s.t > t), split = k < 0 ? skyTrack.length : k;
+    ctx.lineWidth = 1; ctx.strokeStyle = p.ink; ctx.beginPath();
+    skyTrack.slice(0, split + 1).forEach((s, i) => { const [x, y] = xy(s.az, s.el); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.setLineDash([3, 3]); ctx.beginPath();
+    skyTrack.slice(Math.max(0, split - 1)).forEach((s, i) => { const [x, y] = xy(s.az, s.el); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.setLineDash([]);
+    const a0 = skyTrack[0], a1 = skyTrack[skyTrack.length - 1], mxk = skyTrack.reduce((m, s) => (s.el > m.el ? s : m));
+    { const [x, y] = xy(a0.az, a0.el); viz.text(g, "AOS " + hms(AOS).slice(0, 2).join(":"), x + 6, y - 7, p.dim, "left", "middle", true); }
+    { const [x, y] = xy(a1.az, a1.el); viz.text(g, "LOS " + hms(LOS).slice(0, 2).join(":"), x - 6, y + 8, p.dim, "right", "middle", true); }
+    { const [x, y] = xy(mxk.az, mxk.el); ctx.fillStyle = p.ink; ctx.fillRect(x - 1.5, y - 1.5, 3, 3); viz.text(g, "TCA", x - 6, y, p.dim, "right", "middle", true); }
+    // satellite now (accent) and where the dish points (white cross)
+    const now = lookAt(TRN, KIR, t), [sx, sy] = xy(now.az, now.el), [bx, by] = xy(boresight.az, boresight.el);
+    ctx.strokeStyle = hi; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(bx - 9, by); ctx.lineTo(bx - 3, by); ctx.moveTo(bx + 3, by); ctx.lineTo(bx + 9, by); ctx.moveTo(bx, by - 9); ctx.lineTo(bx, by - 3); ctx.moveTo(bx, by + 3); ctx.lineTo(bx, by + 9); ctx.stroke();
+    ctx.fillStyle = p.accent; ctx.beginPath(); ctx.arc(sx, sy, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = p.accent; ctx.beginPath(); ctx.arc(sx, sy, 6, 0, Math.PI * 2); ctx.stroke();
+    viz.text(g, "TRN-1A", sx + 10, sy - 9, p.accent, "left", "middle", true);
+    return now;
+  }
+
+  // ---------- gantt: one row per antenna, pass silhouettes = elevation over the pass ----------
+  function gantt(cv, t) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, hi = tok(cv, "--hi");
+    const LX = 34, top = 14, rh = (h - top) / stations.length, X = (tt) => LX + (tt - W0) / (W1 - W0) * (w - LX);
+    const ink = rgbOf(p.ink), dim = rgbOf(p.dim), acc = rgbOf(p.accent);
+    const img = ctx.createImageData(g.W, g.H), d = img.data;
+    for (const ps of inWin) {
+      if (!ps.sched) continue;
+      const r = stations.findIndex((s) => s.code === ps.st), base = top + (r + 1) * rh - 3, H = (rh - 12) * (ps.max / 90) + 3;
+      const x0 = Math.max(LX, X(ps.aos)), x1 = Math.min(w, X(ps.los)), col = ps.live ? acc : ps.los < t ? dim : ink;
+      for (let x = Math.floor(x0 * g.dpr); x < x1 * g.dpr; x += g.cell) {
+        const f = (x / g.dpr - X(ps.aos)) / Math.max(1, X(ps.los) - X(ps.aos)), hh = H * Math.pow(Math.sin(Math.PI * clamp(f)), .8);
+        for (let y = Math.floor((base - hh) * g.dpr); y < base * g.dpr; y += g.cell) {
+          const depth = (base - y / g.dpr) / H;
+          if (viz.quant(.35 + .6 * depth, viz.bayer(g, x, y), 2)) viz.put(d, g, x, y, col, 255);
+        }
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    for (let hr = 14; hr <= 19; hr++) { const x = viz.snap(g, X(hr * 3600)); viz.line(g, x, top - 3, x, h, p.line); viz.text(g, hr + ":00", x, 5, p.dim, "center", "middle"); }
+    stations.forEach((st, r) => {
+      const y = viz.snap(g, top + (r + 1) * rh);
+      viz.line(g, LX, y, w, y, p.line);
+      viz.text(g, st.code, 0, top + (r + .5) * rh + 2, st.code === "KIR" ? hi : p.ink, "left", "middle");
+    });
+    let lastLabelEnd = {};
+    for (const ps of inWin.slice().sort((a, b) => a.aos - b.aos)) {
+      const r = stations.findIndex((s) => s.code === ps.st), base = top + (r + 1) * rh - 3, x0 = X(ps.aos), x1 = X(ps.los);
+      if (x1 < LX || x0 > w) continue;
+      if (!ps.sched) { ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.strokeRect(viz.snap(g, Math.max(LX, x0)), viz.snap(g, base - 4), Math.max(2, x1 - x0), 4); }
+      if (ps.cfl) { ctx.strokeStyle = hi; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.strokeRect(x0 - 1.5, top + r * rh + 2.5, x1 - x0 + 3, rh - 4); ctx.setLineDash([]); }
+      const label = ps.sat.split("-")[0], lx = Math.max(LX + 1, x0), key = r;
+      if (ps.sched && lx > (lastLabelEnd[key] ?? 0)) {
+        viz.text(g, label, lx, top + r * rh + 7, ps.live ? p.accent : ps.cfl ? hi : p.dim, "left", "middle");
+        lastLabelEnd[key] = lx + ctx.measureText(label).width + 4;
+      }
+    }
+    viz.playhead(g, X(t));
+  }
+
+  // ---------- waterfall: newest row on top, freq across ----------
+  const WF_N = 160, wfRows = [];
+  function waterfall(cv, rows) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, ink = rgbOf(p.ink), R = rows.length;
+    const img = ctx.createImageData(g.W, g.H), d = img.data;
+    for (let y = 0; y < g.H; y += g.cell) {
+      const row = rows[Math.min(R - 1, Math.floor((y / g.H) * R))];
+      for (let x = 0; x < g.W; x += g.cell) {
+        const q = viz.quant(row[Math.min(WF_N - 1, Math.floor((x / g.W) * WF_N))], viz.bayer(g, x, y), 4);
+        if (q) viz.put(d, g, x, y, ink, q * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    for (const [f, s] of [[-100, "-100"], [0, "0"], [100, "+100"]]) {
+      const x = viz.snap(g, (f + 250) / 500 * w);
+      viz.line(g, x, h - 4, x, h, p.dim);
+      viz.text(g, s, x, h - 9, p.dim, "center", "middle", true);
+    }
+    viz.text(g, "now", 2, 6, p.dim, "left", "middle", true);
+    viz.text(g, "-80 s", 2, h - 9, p.dim, "left", "middle", true);
+  }
+  const wfRow = (dop, snr) => {
+    const c = (dop + 250) / 500 * WF_N, a = clamp((snr - 2) / 16), bw = 9;
+    return Array.from({ length: WF_N }, (_, i) => {
+      const df = Math.abs(i - c), sig = df < bw ? a * (.45 + .2 * Math.cos(df / bw * Math.PI / 2)) * (.85 + rnd() * .3) : df < bw + 3 ? a * .25 * (bw + 3 - df) / 3 : 0;
+      const spur = Math.abs(i - 37) < .6 ? .45 : 0;
+      return clamp(.06 + rnd() * .16 + sig + (df < .8 ? a * .4 : 0) + spur);
+    });
+  };
+
+  // ---------- command queue ----------
+  const CMDS = ["PING OBC", "SET XTX.RATE 150M", "SET XTX.MODCOD 8PSK 7/8", "DUMP MM.P3 0x1A000-0x3F000", "SET ADCS.MODE NADIR", "UPLOAD ATS 351B BLK 1/4",
+    "UPLOAD ATS 351B BLK 2/4", "UPLOAD ATS 351B BLK 3/4", "UPLOAD ATS 351B BLK 4/4", "VERIFY ATS 351B CRC", "SET HTR.BAT SETPT 4.0C", "TIME SYNC GNSS",
+    "GET HK.EPS", "SET CAM.EXP 1.80MS", "ARM PAYLOAD WIN 15:58Z", "GET HK.THERMAL", "CLEAR EVT.LOG <350", "SET RW.BIAS 1200RPM", "GET HK.ADCS", "DUMP MM.P4 0x0-0x8000"];
+  const NAK = 13; // one rejected command, re-sent as the next entry
+  const ROWS = 10, CMD_DT = 8;
+  function cmdLog(elapsed, t) {
+    const k = 4 + Math.floor(elapsed / CMD_DT), first = k - 3, rows = [];
+    for (let i = first; i < first + ROWS; i++) {
+      const seq = 4400 + i, txt = CMDS[i % CMDS.length], when = t + (i - k) * CMD_DT - (elapsed % CMD_DT);
+      const state = i < k ? (i % CMDS.length === NAK ? "nak" : "done") : i === k ? "tx" : "q";
+      const cls = state === "tx" ? ' class="is-tx"' : state === "nak" ? ' class="is-nak"' : state === "done" ? ' class="is-done"' : "";
+      rows.push(`<span${cls}>${state === "q" ? "+" + mmss(Math.ceil(when - t)).join(":") : hms(when).join(":")}</span><span${cls}>#${seq} ${txt}</span><span${cls}>${state === "tx" ? "TX" : state === "nak" ? "NAK 0x2C" : state === "done" ? "ACK" : "Q"}</span>`);
+    }
+    $("c-log").innerHTML = rows.join("");
+    return k;
+  }
+  const meterRows = (rows) => rows.map(([n, v, on]) => `<span>${n}</span><span class="v">${typeof v === "number" ? Math.round(v * 100) : v}</span><span class="iu-meter${on ? " is-on" : ""}" style="--v:${typeof v === "number" ? v : 1}"></span>`).join("");
+
+  // ---------- loop ----------
+  const RATE = 10, SPAN = LOS - AOS - 150;
+  const ebHist = Array.from({ length: 90 }, (_, i) => clamp((9.6 - (89 - i) * .01 + (rnd() - .5) * .5) / 14));
+  let lastK = -1, frames = 0, lost = 0, prevAz = null;
+  const START = 230;
+  for (let i = 0; i < 40; i++) wfRows.push(wfRow(doppler(AOS + 120 + START - 2 * i), 12));
+
+  iuLoop((frame, sec) => {
+    const elapsed = (sec * RATE + START) % SPAN, t = AOS + 120 + elapsed;
+    const now = lookAt(TRN, KIR, t), live = t > AOS && t < LOS;
+    const snr = 3 + 10.5 * Math.pow(clamp(Math.sin(now.el * D2R) * 1.25), .55) + (rnd() - .5) * .5;
+    const dop = doppler(t), ebn0 = snr - 3.0, ber = .5 * erfc(Math.sqrt(Math.pow(10, ebn0 / 10)));
+    const lag = 0.03 + .02 * Math.sin(sec * 3), bore = { az: now.az - lag * 3, el: now.el - lag };
+
+    if (iuEvery(4)) mapBase($("g-base"), t);
+    mapOver($("g-over"), t, live);
+    polar($("a-polar"), t, bore);
+    if (iuEvery(0.2)) gantt($("p-gantt"), t);
+
+    if (iuEvery(0.2)) { for (let n = iuEvery(0.2); n > 0; n--) wfRows.unshift(wfRow(dop, snr)); wfRows.length = 40; waterfall($("l-wfall"), wfRows); }
+    viz.linePlot($("l-dplot"), [passCurve], { min: -190, max: 190, refLines: [{ value: 0 }], playhead: (t - AOS) / (LOS - AOS) });
+    for (let n = iuEvery(1 / 30); n > 0; n--) { ebHist.push(clamp(ebn0 / 14)); ebHist.shift(); }
+    viz.linePlot($("l-ebplot"), [ebHist], { min: 0, max: 1, fill: true, refLines: [{ value: 4.5 / 14, label: "min 4.5" }] });
+
+    const k = cmdLog(elapsed, t);
+    if (k !== lastK) {
+      lastK = k;
+      const total = 4 + Math.ceil(SPAN / CMD_DT) + 3, naks = Math.floor((k + CMDS.length - 1 - NAK) / CMDS.length);
+      $("c-q").textContent = total - k;
+      $("c-ack").innerHTML = `${k - naks}<span class="lo">/${k}</span>`;
+      const blk = clamp((k % CMDS.length) - 5, 0, 4);
+      $("c-blk").textContent = `351B · ${blk}/4`;
+      $("c-meters").innerHTML = meterRows([["MM part 3 dump", clamp(k / total), true], ["TC buffer", clamp(.12 + (k % 5) * .06)], ["Mass memory", clamp(.81 - k / total * .3)]]);
+    }
+
+    const tick = iuEvery(0.1);
+    if (tick) {
+      const [hh, mm, ss] = hms(t);
+      $("g-utc").innerHTML = `${hh}:${mm}<span class="lo">:${ss}</span>`;
+      const next = inWin.filter((p) => p.sched && p.aos > t).sort((a, b) => a.aos - b.aos)[0];
+      if (next) { const [m, s] = mmss(next.aos - t); $("g-next-l").textContent = `Next AOS · ${next.sat} · ${next.st}`; $("g-next").innerHTML = `T-${m}<span class="lo">:${s}</span>`; }
+      $("g-contact").innerHTML = `${inWin.filter((p) => p.aos <= t && p.los >= t).length}<span class="lo">/6</span>`;
+      const sun = sunAt(t); $("g-sun").innerHTML = `${sun.lon.toFixed(1)}<span class="unit">deg lon</span>`;
+      const ph = ((TRN.u0 + TRN.n * (t - TRN.epoch)) / (2 * Math.PI)) % 1;
+      $("g-rev").textContent = `18 204 · ${(((ph % 1) + 1) % 1).toFixed(2)}`;
+      const [az0, az1] = now.az.toFixed(1).split("."), [el0, el1] = now.el.toFixed(1).split(".");
+      $("a-az").innerHTML = `${az0}<span class="lo">.${az1}</span><span class="unit">deg</span>`;
+      $("a-el").innerHTML = `${el0}<span class="lo">.${el1}</span><span class="unit">deg</span>`;
+      $("a-rng").innerHTML = `${Math.round(now.range)}<span class="unit">km</span>`;
+      const n2 = lookAt(TRN, KIR, t + 1), azr = Math.abs(((n2.az - now.az + 540) % 360) - 180), elr = n2.el - now.el;
+      $("a-azr").style.setProperty("--v", clamp(azr / 4)); $("a-azr").querySelector(".v").innerHTML = `${azr.toFixed(2)}<small>°/s</small>`;
+      $("a-elr").style.setProperty("--v", clamp(.5 + elr / 2)); $("a-elr").querySelector(".v").innerHTML = `${elr >= 0 ? "+" : ""}${elr.toFixed(2)}<small>°/s</small>`;
+      $("a-err").querySelector(".v").innerHTML = `${lag.toFixed(3)}<small>°</small>`;
+      const toLos = mmss(LOS - t);
+      $("a-los").textContent = toLos.join(":");
+      $("c-win").innerHTML = `${toLos[0]}<span class="lo">:${toLos[1]}</span>`;
+      const [s0, s1] = snr.toFixed(1).split("."), [d0, d1] = Math.abs(dop).toFixed(1).split(".");
+      $("l-snr").innerHTML = `${s0}<span class="lo">.${s1}</span><span class="unit">dB</span>`;
+      $("l-dop").innerHTML = `${dop < 0 ? "-" : "+"}${d0}<span class="lo">.${d1}</span><span class="unit">kHz</span>`;
+      const [bm, be] = ber.toExponential(1).split("e");
+      $("l-ber").innerHTML = `${bm}<span class="lo">e${be}</span>`;
+      $("l-ebn0").textContent = `${ebn0.toFixed(1)} dB`;
+      for (let i = tick; i > 0; i--) { frames += Math.round(1180 * RATE * .1 * (1 + rnd() * .05)); if (snr < 6 && rnd() < .3) lost++; }
+      $("l-frames").textContent = String(frames).padStart(8, "0").replace(/(?=(\d{3})+$)/g, " ");
+      $("l-lost").textContent = String(lost).padStart(3, "0");
+      $("l-locks").innerHTML = meterRows([["Carrier", clamp(snr / 15), false], ["Symbol", clamp((snr - 1.5) / 13), false], ["Frame", clamp((snr - 3) / 12), false], ["LDPC 7/8", clamp(-Math.log10(ber) / 9), ber > 1e-3]]);
+    }
+    if (frame === 0) $("p-done").textContent = `${pad2(inWin.filter((p) => p.sched && p.los < t).length)}/${pad2(inWin.filter((p) => p.sched).length)}`;
+  });
+
+  function erfc(x) { // Abramowitz-Stegun 7.1.26
+    const t = 1 / (1 + .3275911 * x);
+    return t * (.254829592 + t * (-.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weather · Sounding</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1194px; height: 834px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 552px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+  .col > .iu-panel { flex: none; }
+  .col > .iu-panel.grow { flex: 1 1 0; }
+  .iu-panel { min-height: 0; }
+  .grow { flex: 1 1 0; min-height: 0; }
+  .skrow { flex: 1 1 0; min-height: 0; display: flex; gap: 0; }
+  .skrow > .iu-viz { height: auto; flex: 1 1 0; }
+  .skrow > .barbs { flex: 0 0 58px; border-left: 1px solid var(--line); }
+  .ramp-ticks { display: flex; justify-content: space-between; font-size: var(--fs-micro); color: var(--dim); margin-top: -3px; }
+  .stack { position: relative; display: flex; flex-direction: column; gap: 3px; }
+  .stack > .over { position: absolute; inset: 0; pointer-events: none; }
+  .iu-meters { font-size: var(--fs-label); gap: 3px 8px; }
+  .iu-meters > .v small { color: var(--faint); margin-left: 3px; font-size: var(--fs-micro); }
+  .side { display: flex; flex-direction: column; gap: 5px; }
+  .iu-log { font-size: var(--fs-label); }
+  .iu-log.metar { grid-template-columns: auto minmax(0, 1fr) auto; }
+  #rd-wrap { flex: 0 0 239px; height: 239px; }
+</style>
+</head>
+<body class="iu">
+
+  <!-- left: the live sounding -->
+  <article class="iu-panel">
+    <header class="iu-head">Sounding</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Sonde</span><span class="iu-num" id="m-p">412<span class="unit">hPa</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Height</span><span class="iu-num" id="m-z">7214<span class="unit">m</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Ascent</span><span class="iu-num" id="m-a">5.2<span class="unit">m/s</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Drift</span><span class="iu-num" id="m-d">38<span class="unit">km</span></span></div>
+    </div>
+    <div class="iu-section grow">
+      <div class="iu-section-head"><span>Skew-T log-P · T Td parcel</span><span id="sk-meta">T+00:00 · 1 Hz</span></div>
+      <div class="skrow">
+        <div class="iu-viz"><canvas id="sk-bg"></canvas><canvas id="sk-fg"></canvas></div>
+        <div class="iu-viz barbs"><canvas id="sk-barb"></canvas></div>
+      </div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-section" style="flex: 0 0 176px">
+        <div class="iu-section-head"><span>Hodograph</span><span>kt</span></div>
+        <div class="iu-viz" style="--h: 152px"><canvas id="hodo"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Indices · surface parcel</span><span id="idx-meta">0-100 hPa</span></div>
+        <div class="iu-meters" id="idx"></div>
+      </div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Station</dt><dd>72248 SHV</dd></div><div><dt>Release</dt><dd>18Z special</dd></div><div><dt>Level</dt><dd id="f-asc-n">0412/100 hPa</dd></div><div><dt>Sheet</dt><dd>1/4</dd></div><div><dt>Id</dt><dd>RAOB-18</dd></div></dl>
+  </article>
+
+  <div class="col">
+    <!-- surface station -->
+    <article class="iu-panel">
+      <header class="iu-head">Surface obs</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Temp · Td <span id="m-td">19.1</span></span><span class="iu-num" id="m-t">22<span class="lo">.4</span><span class="unit">°C</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Pressure · 3h -2.4</span><span class="iu-num" id="m-pr">1004<span class="lo">.2</span><span class="unit">hPa</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Humidity</span><span class="iu-num" id="m-rh">81<span class="unit">%</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Wind · <span id="m-wd">170</span>°</span><span class="iu-num" id="m-ws">18<span class="lo">G29</span><span class="unit">kt</span></span></div>
+      </div>
+      <div class="iu-row">
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Pressure · 24 h</span><span>hPa</span></div>
+          <div class="iu-viz" style="--h: 62px"><canvas id="st-p"></canvas></div>
+        </div>
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Wind · 30 min</span><span>spd gust kt</span></div>
+          <div class="iu-viz" style="--h: 62px"><canvas id="st-w"></canvas></div>
+        </div>
+      </div>
+      <div class="iu-log metar" id="metar"></div>
+      <dl class="iu-tblock"><div><dt>Station</dt><dd>KSHV</dd></div><div><dt>Last obs</dt><dd>1853Z</dd></div><div><dt>Sheet</dt><dd>2/4</dd></div><div><dt>Id</dt><dd>ASOS-03</dd></div></dl>
+    </article>
+
+    <!-- radar -->
+    <article class="iu-panel">
+      <header class="iu-head">Radar</header>
+      <div class="iu-row">
+        <div class="iu-viz" id="rd-wrap"><canvas id="rd"></canvas><canvas id="rd-sw"></canvas></div>
+        <div class="side">
+          <div class="iu-section-head"><span>Cells · SCIT</span><span id="rd-time">18:52Z</span></div>
+          <div class="iu-log" id="cells"></div>
+          <div class="iu-section-head"><span>dBZ</span><span>≥60 core</span></div>
+          <div class="iu-viz" style="--h: 9px"><canvas id="ramp"></canvas></div>
+          <div class="ramp-ticks"><span>5</span><span>20</span><span>35</span><span>50</span><span>65</span><span>75</span></div>
+          <div class="iu-section-head"><span>Tilt · deg</span><span>VCP 212</span></div>
+          <div class="iu-seg"><button class="is-on">0.5</button><button>0.9</button><button>1.3</button><button>1.8</button><button>2.4</button><button>3.1</button><button>4.0</button></div>
+          <div class="iu-section-head"><span>C3 · rotation by tilt</span><span>kt · dBZ</span></div>
+          <div class="iu-matrix" style="--cols: 7">
+            <span class="h"></span><span class="h">0.5</span><span class="h">0.9</span><span class="h">1.3</span><span class="h">1.8</span><span class="h">2.4</span><span class="h">3.1</span><span class="h">4.0</span>
+            <span class="r">Vrot</span><span>48</span><span>52</span><span>47</span><span>41</span><span>33</span><span>24</span><span>18</span>
+            <span class="r">Zmax</span><span>66</span><span>67</span><span>68</span><span>65</span><span>62</span><span>58</span><span>53</span>
+          </div>
+        </div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Station</dt><dd>KSHV</dd></div><div><dt>Product</dt><dd>Reflectivity 0.5°</dd></div><div><dt>Loop</dt><dd id="rd-n">12/12 · 18:52Z</dd></div><div><dt>Sheet</dt><dd>3/4</dd></div><div><dt>Id</dt><dd>WSR-21</dd></div></dl>
+    </article>
+
+    <!-- forecast -->
+    <article class="iu-panel grow">
+      <header class="iu-head">Forecast</header>
+      <div class="iu-section grow">
+        <div class="iu-section-head"><span id="fc-read">+00 h</span><span>T Td °C · wind · PoP</span></div>
+        <div class="stack grow">
+          <div class="iu-viz is-fill" style="--h: 60px"><canvas id="fc-t"></canvas></div>
+          <div class="iu-viz" style="--h: 24px"><canvas id="fc-w"></canvas></div>
+          <div class="iu-viz" style="--h: 26px"><canvas id="fc-pop"></canvas></div>
+          <canvas class="over" id="fc-cur"></canvas>
+        </div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Model</dt><dd>NBM blend</dd></div><div><dt>Run</dt><dd>18Z</dd></div><div><dt>Lead</dt><dd id="fc-n">+00/48 h</dd></div><div><dt>Sheet</dt><dd>4/4</dd></div><div><dt>Id</dt><dd>FC-48</dd></div></dl>
+    </article>
+  </div>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const B4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const D2R = Math.PI / 180, KT = 0.5144;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const fmt = (v, d = 0) => (v < 0 ? "-" : "") + Math.abs(v).toFixed(d);
+const thou = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const tok = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
+
+// dither fill pattern in device pixels: one cell = one CSS px, like viz.js textures
+function pattern(g, color, dens) {
+  const c = document.createElement("canvas"), k = g.cell, x = c.getContext("2d");
+  c.width = c.height = 4 * k; x.fillStyle = color;
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if ((B4[j * 4 + i] + .5) / 16 < dens) x.fillRect(i * k, j * k, k, k);
+  const p = g.ctx.createPattern(c, "repeat");
+  p.setTransform(new DOMMatrix([1 / g.dpr, 0, 0, 1 / g.dpr, 0, 0]));
+  return p;
+}
+
+// wind barb: staff toward the direction the wind blows from, feathers on the clockwise side
+function barb(ctx, x, y, dir, spd, L, color) {
+  const r = dir * D2R, vx = Math.sin(r), vy = -Math.cos(r), fx = -vy, fy = vx;
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  if (spd < 3) { ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.stroke(); return; }
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + vx * L, y + vy * L);
+  let s = Math.round(spd / 5) * 5, d = L;
+  const fl = L * 0.46, st = L * 0.15, P = (t) => [x + vx * t, y + vy * t];
+  const out = (t, k) => { const [px, py] = P(t); return [px + (fx * 0.94 + vx * 0.34) * fl * k, py + (fy * 0.94 + vy * 0.34) * fl * k]; };
+  const pen = [];
+  while (s >= 50) { pen.push(d); d -= st * 1.2; s -= 50; }
+  if (pen.length) d -= st * 0.4;
+  while (s >= 10) { const [ax, ay] = P(d), [bx, by] = out(d, 1); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); d -= st; s -= 10; }
+  if (s >= 5) { if (d === L) d -= st; const [ax, ay] = P(d), [bx, by] = out(d, .5); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); }
+  ctx.stroke();
+  for (const t of pen) {
+    const [ax, ay] = P(t), [bx, by] = P(t - st * 1.1), [cx, cy] = out(t, 1);
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(cx, cy); ctx.lineTo(bx, by); ctx.fill();
+  }
+}
+
+// ---------------- sounding data: p hPa, T, Td °C, dir deg, spd kt ----------------
+const SND = [
+  [1004, 22.4, 19.1, 165, 16], [1000, 22.0, 18.8, 170, 22], [975, 20.2, 17.8, 185, 34], [950, 18.4, 16.6, 195, 42],
+  [925, 17.0, 15.2, 200, 46], [900, 16.2, 12.6, 205, 48], [875, 15.6, 9.0, 210, 49], [850, 14.2, 6.8, 215, 50],
+  [800, 10.6, 3.6, 220, 52], [750, 7.0, 0.2, 225, 54], [700, 3.2, -4.4, 230, 56], [650, -0.8, -9.6, 232, 58],
+  [600, -5.0, -14.8, 235, 62], [550, -9.6, -20.0, 238, 66], [500, -14.6, -25.6, 240, 70], [450, -20.0, -31.0, 242, 76],
+  [400, -26.0, -37.0, 244, 82], [350, -32.8, -44.0, 245, 90], [300, -40.6, -51.0, 246, 98], [250, -49.4, -58.0, 248, 104],
+  [200, -56.4, -65.0, 250, 96], [175, -58.0, -70.0, 252, 84], [150, -58.6, -74.0, 255, 70], [125, -60.0, -78.0, 258, 56],
+  [100, -62.4, -82.0, 260, 44],
+];
+const PS = 1004, PT = 100;
+function interp(p, col) {
+  for (let i = 0; i < SND.length - 1; i++) if (p <= SND[i][0] && p >= SND[i + 1][0]) {
+    const f = Math.log(SND[i][0] / p) / Math.log(SND[i][0] / SND[i + 1][0]);
+    return SND[i][col] + (SND[i + 1][col] - SND[i][col]) * f;
+  }
+  return SND[p > PS ? 0 : SND.length - 1][col];
+}
+const es = (T) => 6.112 * Math.exp(17.67 * T / (T + 243.5));
+function moistLapse(T, p) { // dT/dp, K/hPa, pseudo-adiabatic
+  const Tk = T + 273.15, rs = 0.622 * es(T) / (p - es(T));
+  return ((287 * Tk + 2.5e6 * rs) / p) / (1005 + (2.5e6 * 2.5e6 * rs * 0.622) / (287 * Tk * Tk));
+}
+const tdFromW = (w, p) => { const e = (w / 1000) * p / (0.622 + w / 1000), l = Math.log(e / 6.112); return 243.5 * l / (17.67 - l); };
+
+// fine grid with sensor jitter
+const N = 420, grid = [];
+{
+  const r = viz.seeded(18); let nt = 0, nd = 0;
+  for (let k = 0; k < N; k++) {
+    const p = PS * Math.pow(PT / PS, k / (N - 1));
+    nt = nt * .6 + (r() - .5) * .5; nd = nd * .7 + (r() - .5) * (p < 700 ? 2.6 : 1.0);
+    grid.push({ p, T: interp(p, 1) + nt * .5, Td: Math.min(interp(p, 1) + nt * .5 - .3, interp(p, 2) + nd), dir: interp(p, 3) + (r() - .5) * 6, spd: interp(p, 4) + (r() - .5) * 4, dir0: interp(p, 3), spd0: interp(p, 4) });
+  }
+  grid[0].T = 22.4; grid[0].Td = 19.1;
+  // hypsometric heights (m AGL) and parcel
+  grid[0].z = 0;
+  for (let k = 1; k < N; k++) grid[k].z = grid[k - 1].z + 29.27 * ((grid[k].T + grid[k - 1].T) / 2 + 273.15) * Math.log(grid[k - 1].p / grid[k].p);
+}
+const T0 = 22.4, Td0 = 19.1;
+const Tlcl = Td0 - (0.212 + 0.001571 * Td0 - 0.000436 * T0) * (T0 - Td0);
+const Plcl = PS * Math.pow((Tlcl + 273.15) / (T0 + 273.15), 1 / 0.2857);
+{
+  let Tm = Tlcl, pm = Plcl;
+  for (const g of grid) {
+    if (g.p >= Plcl) g.Tp = (T0 + 273.15) * Math.pow(g.p / PS, 0.2857) - 273.15;
+    else { while (pm - 1 > g.p) { Tm -= moistLapse(Tm, pm) * 1; pm -= 1; } Tm -= moistLapse(Tm, pm) * (pm - g.p); pm = g.p; g.Tp = Tm; }
+  }
+}
+const zAt = (p) => { for (let k = 1; k < N; k++) if (grid[k].p <= p) { const f = Math.log(grid[k - 1].p / p) / Math.log(grid[k - 1].p / grid[k].p); return grid[k - 1].z + (grid[k].z - grid[k - 1].z) * f; } return grid[N - 1].z; };
+const kAtZ = (z) => { for (let k = 1; k < N; k++) if (grid[k].z >= z) return k - 1 + (z - grid[k - 1].z) / (grid[k].z - grid[k - 1].z); return N - 1; };
+const uv = (g) => [-g.spd0 * Math.sin(g.dir0 * D2R), -g.spd0 * Math.cos(g.dir0 * D2R)];
+const windAtZ = (z) => { const f = kAtZ(z), i = Math.min(N - 2, f | 0), a = uv(grid[i]), b = uv(grid[i + 1]), t = f - i; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+
+// indices
+const IDX = (() => {
+  let cape = 0, cin = 0, lfc = null, el = null, pw = 0;
+  for (let k = 1; k < N; k++) {
+    const a = grid[k - 1], b = grid[k], dl = Math.log(a.p / b.p), buoy = ((a.Tp - a.T) + (b.Tp - b.T)) / 2;
+    if (b.p < Plcl && buoy > 0) { if (lfc == null) lfc = b; el = b; cape += 287 * buoy * dl; }
+    else if (lfc == null && buoy < 0) cin += 287 * buoy * dl;
+    if (b.p > 300) { const e = es(b.Td), q = 0.622 * e / (b.p - 0.378 * e); pw += q * (a.p - b.p) * 100 / 9.81; }
+  }
+  const zl = zAt(Plcl), at = (p) => grid.reduce((m, g) => Math.abs(g.p - p) < Math.abs(m.p - p) ? g : m);
+  const g5 = at(500), li = interp(500, 1) - g5.Tp;
+  const w0 = windAtZ(10), w6 = windAtZ(6000);
+  const shr6 = Math.hypot(w6[0] - w0[0], w6[1] - w0[1]);
+  let mu = 0, mv = 0, n = 0; for (let z = 0; z <= 6000; z += 250) { const w = windAtZ(z); mu += w[0]; mv += w[1]; n++; } mu /= n; mv /= n;
+  const sb = windAtZ(250), st = windAtZ(5750), su = st[0] - sb[0], sv = st[1] - sb[1], sm = Math.hypot(su, sv);
+  const rm = [mu + 14.6 * sv / sm, mv - 14.6 * su / sm];
+  const srh = (top) => { let s = 0; for (let z = 0; z < top; z += 100) { const a = windAtZ(z), b = windAtZ(z + 100); s += (b[0] - rm[0]) * (a[1] - rm[1]) - (a[0] - rm[0]) * (b[1] - rm[1]); } return s * KT * KT; };
+  const srh1 = srh(1000), srh3 = srh(3000);
+  let frz = 0; for (let k = 1; k < N; k++) if (grid[k].T <= 0 && grid[k - 1].T > 0) { frz = grid[k].z; break; }
+  const stp = (cape / 1500) * (zl < 1000 ? 1 : clamp((2000 - zl) / 1000, 0, 1)) * (srh1 / 150) * Math.min(1.5, shr6 * KT / 20) * clamp((200 + cin) / 150, 0, 1);
+  return { cape, cin, lfc, el, pw, zl, li, shr6, rm, srh1, srh3, frz, stp };
+})();
+
+// previous (12Z) sounding: cooler, drier boundary layer
+const prev = grid.map((g) => ({ p: g.p, T: g.T - 3.2 * Math.max(0, (g.p - 780) / 224) + (g.p < 500 ? .8 : 0), Td: g.Td - 7 * Math.max(0, (g.p - 720) / 284) - 2 }));
+
+// ---------------- skew-T ----------------
+function geom(g) {
+  const L = 30, R = 4, T = 4, Bm = 14, pw = g.w - L - R, ph = g.h - T - Bm, PB = 1050, lnR = Math.log(PB / PT);
+  const Y = (p) => T + ph * (1 - Math.log(PB / p) / lnR);
+  const X = (t, p) => L + ((t + 40) + 88 * (1 - (Y(p) - T) / ph)) / 90 * pw;
+  return { L, R, T, Bm, pw, ph, PB, X, Y, x1: L + pw, y1: T + ph };
+}
+const MAND = [1000, 925, 850, 700, 500, 400, 300, 250, 200, 150, 100];
+
+function drawSkewBg() {
+  const g = viz.setup($("sk-bg")), { ctx, p } = g, G = geom(g);
+  ctx.save(); ctx.beginPath(); ctx.rect(G.L, G.T, G.pw, G.ph); ctx.clip();
+  ctx.lineWidth = g.hair;
+  // dry adiabats
+  ctx.strokeStyle = p.line; ctx.beginPath();
+  for (let th = 250; th <= 480; th += 10) { for (let q = G.PB; q >= PT; q -= 20) { const t = th * Math.pow(q / 1000, .2857) - 273.15; q === G.PB ? ctx.moveTo(G.X(t, q), G.Y(q)) : ctx.lineTo(G.X(t, q), G.Y(q)); } }
+  ctx.stroke();
+  // moist adiabats
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = p.faint; ctx.beginPath();
+  for (let t0 = -8; t0 <= 32; t0 += 4) { let t = t0, q = 1000; ctx.moveTo(G.X(t, q), G.Y(q)); while (q > 200) { t -= moistLapse(t, q) * 4; q -= 4; ctx.lineTo(G.X(t, q), G.Y(q)); } }
+  ctx.stroke();
+  // mixing ratio
+  ctx.setLineDash([1, 3]); ctx.strokeStyle = p.dim; ctx.beginPath();
+  for (const w of [2, 4, 8, 12, 16, 20]) { ctx.moveTo(G.X(tdFromW(w, G.PB), G.PB), G.Y(G.PB)); ctx.lineTo(G.X(tdFromW(w, 600), 600), G.Y(600)); }
+  ctx.stroke(); ctx.setLineDash([]);
+  // isotherms
+  for (let t = -130; t <= 50; t += 10) {
+    ctx.strokeStyle = t === 0 ? p.dim : p.faint;
+    ctx.setLineDash(t === 0 ? [4, 2] : []);
+    ctx.beginPath(); ctx.moveTo(G.X(t, G.PB), G.Y(G.PB)); ctx.lineTo(G.X(t, PT), G.Y(PT)); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  // isobars
+  for (const q of MAND) viz.line(g, G.L, viz.snap(g, G.Y(q)), G.x1, viz.snap(g, G.Y(q)), p.line);
+  ctx.restore();
+  // frame + labels
+  ctx.strokeStyle = p.faint; ctx.lineWidth = g.hair; ctx.strokeRect(viz.snap(g, G.L), viz.snap(g, G.T), G.pw, G.ph);
+  ctx.font = `8px ${p.mono}`;
+  for (const q of MAND) viz.text(g, q, G.L - 4, G.Y(q), p.dim, "right");
+  for (const q of [850, 700, 500, 300, 200, 150]) viz.text(g, (zAt(q) / 1000).toFixed(1) + " km", G.x1 - 3, G.Y(q) - 6, p.dim, "right", "middle", true);
+  for (let t = -40; t <= 40; t += 10) { const x = G.X(t, G.PB); if (x > G.L + 6 && x < G.x1 - 6) viz.text(g, t, x, G.y1 + 7, p.dim, "center"); }
+  viz.text(g, "°C", G.x1, G.y1 + 7, p.dim, "right");
+  viz.text(g, "hPa", 2, G.y1 + 7, p.dim, "left");
+  // mixing ratio labels
+  for (const w of [2, 4, 8, 12, 16, 20]) viz.text(g, w, G.X(tdFromW(w, 1040), 1040) + 3, G.Y(1040) - 3, p.faint, "left");
+}
+
+let patCape, patCin;
+function drawSkewFg(pb) {
+  const g = viz.setup($("sk-fg")), { ctx, p } = g, G = geom(g);
+  patCape = pattern(g, p.ink, .28); patCin = pattern(g, p.dim, .14);
+  ctx.save(); ctx.beginPath(); ctx.rect(G.L, G.T, G.pw, G.ph); ctx.clip();
+  // CAPE / CIN areas, up to the sonde
+  for (let k = 1; k < N && grid[k].p >= pb; k++) {
+    const a = grid[k - 1], b = grid[k], pos = b.Tp > b.T && b.p < Plcl, neg = b.Tp < b.T && (IDX.lfc ? b.p > IDX.lfc.p : false);
+    if (!pos && !neg) continue;
+    ctx.fillStyle = pos ? patCape : patCin;
+    ctx.beginPath(); ctx.moveTo(G.X(a.T, a.p), G.Y(a.p)); ctx.lineTo(G.X(a.Tp, a.p), G.Y(a.p)); ctx.lineTo(G.X(b.Tp, b.p), G.Y(b.p)); ctx.lineTo(G.X(b.T, b.p), G.Y(b.p)); ctx.fill();
+  }
+  // previous 12Z sounding
+  ctx.lineWidth = g.hair; ctx.setLineDash([2, 2]); ctx.strokeStyle = p.dim;
+  for (const key of ["T", "Td"]) { ctx.beginPath(); prev.forEach((q, i) => ctx.lineTo(G.X(q[key], q.p), G.Y(q.p))); ctx.stroke(); }
+  // parcel
+  ctx.setLineDash([4, 3]); ctx.strokeStyle = p.ink; ctx.lineWidth = 1;
+  ctx.beginPath(); grid.forEach((q) => q.p > 140 && ctx.lineTo(G.X(q.Tp, q.p), G.Y(q.p))); ctx.stroke();
+  ctx.setLineDash([]);
+  // measured profile
+  const live = grid.filter((q) => q.p >= pb);
+  ctx.lineWidth = 1.1; ctx.strokeStyle = p.dim; ctx.beginPath(); live.forEach((q) => ctx.lineTo(G.X(q.Td, q.p), G.Y(q.p))); ctx.stroke();
+  ctx.lineWidth = 1.6; ctx.strokeStyle = tok(document.body, "--hi"); ctx.beginPath(); live.forEach((q) => ctx.lineTo(G.X(q.T, q.p), G.Y(q.p))); ctx.stroke();
+  ctx.restore();
+  // levels
+  const lv = [["LCL", Plcl], ["LFC", IDX.lfc?.p], ["EL", IDX.el?.p]];
+  let ly = Infinity;
+  for (const [name, q] of lv) if (q) {
+    const y = viz.snap(g, G.Y(q)), x = G.X(interp(q, 1), q), ty = Math.min(y, ly - 11);
+    viz.line(g, x + 4, y, x + 14, y, p.ink); viz.line(g, x + 14, y, x + 20, ty, p.ink);
+    viz.text(g, name + " " + Math.round(q), x + 23, ty, p.ink, "left", "middle", true);
+    ly = ty;
+  }
+  // sonde cursor
+  const y = viz.snap(g, G.Y(pb)), last = live[live.length - 1];
+  viz.line(g, G.L, y, G.x1, y, p.dim, true);
+  const xs = G.X(last.T, pb), xd = G.X(last.Td, pb);
+  ctx.strokeStyle = p.dim; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(xd, y, 2.5, 0, 7); ctx.stroke();
+  ctx.fillStyle = p.accent; ctx.beginPath(); ctx.arc(xs, y, 3, 0, 7); ctx.fill();
+  viz.text(g, `${fmt(last.T, 1)} / ${fmt(last.Td, 1)} °C`, xs + 8, y - 7, p.ink, "left", "middle", true);
+}
+
+function drawBarbs(pb) {
+  const g = viz.setup($("sk-barb")), { ctx, p } = g, G = geom({ w: 0, h: g.h });
+  ctx.lineWidth = 1; ctx.font = `8px ${p.mono}`;
+  for (let j = 0; j <= 14; j++) {
+    const q = 975 * Math.pow(110 / 975, j / 14);
+    const y = G.Y(q), ok = q >= pb;
+    const k = grid.findIndex((r) => r.p <= q), r = grid[Math.max(0, k)];
+    viz.line(g, 0, viz.snap(g, y), 4, viz.snap(g, y), p.faint);
+    if (!ok) { viz.text(g, "·", 32, y, p.faint, "center"); continue; }
+    barb(ctx, 34, y, r.dir, r.spd, 22, p.ink);
+    viz.text(g, Math.round(r.spd), g.w - 2, y + 7, p.dim, "right");
+  }
+}
+
+function drawHodo(zmax) {
+  const g = viz.setup($("hodo")), { ctx, p, w, h } = g, cx = 22, cy = h - 30, S = (w - cx - 4) / 96;
+  ctx.lineWidth = g.hair; ctx.strokeStyle = p.line;
+  for (const r of [20, 40, 60, 80, 100]) { ctx.beginPath(); ctx.arc(cx, cy, r * S, 0, 7); ctx.stroke(); }
+  viz.line(g, 0, viz.snap(g, cy), w, viz.snap(g, cy), p.faint); viz.line(g, viz.snap(g, cx), 0, viz.snap(g, cx), h, p.faint);
+  ctx.font = `8px ${p.mono}`;
+  for (const r of [20, 40, 60, 80]) viz.text(g, r, cx + r * S - 2, cy + 7, p.dim, "right");
+  const zTop = Math.min(zmax, 9000);
+  const seg = [[0, 1000, 1.6, p.ink], [1000, 3000, 1.1, p.ink], [3000, 6000, 1, p.dim], [6000, 9000, g.hair * 2, p.dim]];
+  for (const [a, b, lw, col] of seg) {
+    if (a >= zTop) break;
+    ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath();
+    for (let z = a; z <= Math.min(b, zTop); z += 100) { const [u, v] = windAtZ(z); ctx.lineTo(cx + u * S, cy - v * S); }
+    ctx.stroke();
+  }
+  for (const km of [1, 3, 6, 9]) if (km * 1000 <= zTop) { const [u, v] = windAtZ(km * 1000); ctx.fillStyle = p.ink; ctx.fillRect(cx + u * S - 1.5, cy - v * S - 1.5, 3, 3); viz.text(g, km, cx + u * S + 4, cy - v * S - 5, p.ink, "left", "middle", true); }
+  const [mx, my] = [cx + IDX.rm[0] * S, cy - IDX.rm[1] * S];
+  ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.strokeRect(mx - 3, my - 3, 6, 6);
+  viz.text(g, "RM", mx + 6, my + 1, p.ink, "left", "middle", true);
+  const dir = (Math.atan2(-IDX.rm[0], -IDX.rm[1]) / D2R + 360) % 360;
+  viz.text(g, `RM ${Math.round(dir)}/${Math.round(Math.hypot(...IDX.rm))} kt`, w - 2, h - 4, p.dim, "right");
+}
+
+// indices list
+{
+  const rows = [
+    ["SBCAPE", thou(IDX.cape), "J/kg", IDX.cape / 4000],
+    ["SBCIN", fmt(IDX.cin, 0), "J/kg", -IDX.cin / 200],
+    ["Lifted idx", fmt(IDX.li, 1), "K", -IDX.li / 10],
+    ["LCL", thou(IDX.zl), "m", IDX.zl / 2000],
+    ["Precip H2O", IDX.pw.toFixed(1), "mm", IDX.pw / 60],
+    ["Shear 0-6", Math.round(IDX.shr6), "kt", IDX.shr6 / 80],
+    ["SRH 0-1", Math.round(IDX.srh1), "m2/s2", IDX.srh1 / 450],
+    ["SRH 0-3", Math.round(IDX.srh3), "m2/s2", IDX.srh3 / 600],
+    ["Frz level", (IDX.frz / 1000).toFixed(2), "km", IDX.frz / 6000],
+    ["Sig tor", IDX.stp.toFixed(1), "STP", IDX.stp / 6, true],
+  ];
+  $("idx").innerHTML = rows.map(([k, v, u, f, hot]) => `<span${hot ? ' class="iu-accent"' : ""}>${k}</span><span class="v${hot ? " iu-accent" : ""}">${v}<small>${u}</small></span><span class="iu-meter${hot ? " is-on" : ""}" style="--v:${clamp(f, .02, 1).toFixed(2)}"></span>`).join("");
+}
+
+// ---------------- station ----------------
+const pres24 = Array.from({ length: 97 }, (_, i) => { const h = i / 4 - 24; return 1004.2 + (-h) * 0.29 + 0.55 * Math.sin((h + 4) / 12 * Math.PI * 2) - 0.55 * Math.sin(4 / 12 * Math.PI * 2) + (i > 90 ? (i - 90) * -0.04 : 0); });
+const wrand = viz.seeded(3);
+const wspd = [], wgst = [];
+let wbase = 17;
+function windSample() { wbase += (17.5 - wbase) * .08 + (wrand() - .5) * 2.2; const s = Math.max(9, wbase); wspd.push(s); wgst.push(s + 5 + wrand() * 8); if (wspd.length > 120) { wspd.shift(); wgst.shift(); } }
+for (let i = 0; i < 120; i++) windSample();
+function drawStation() {
+  viz.linePlot($("st-p"), [pres24], { fill: true, min: 1001, max: 1015, yTicks: [1004, 1008, 1012], xTicks: [{ at: 0, label: "-24h" }, { at: .5, label: "-12h" }, { at: 1, label: "now" }] });
+}
+function drawWind() {
+  viz.linePlot($("st-w"), [wspd, wgst], { min: 0, max: 40, yTicks: [10, 20, 30], xTicks: [{ at: 0, label: "-30m" }, { at: .5, label: "-15m" }, { at: 1, label: "now" }] });
+}
+$("metar").innerHTML = [
+  ["1853Z", "17018G29KT 10SM BKN035 OVC080 22/19 A2965", "1004.2"],
+  ["1836Z", "17017G27KT 10SM SCT032 BKN065 22/19 A2966", "1004.6"],
+  ["1753Z", "16016G25KT 10SM SCT030 BKN060 22/19 A2968", "1005.2"],
+].map((r) => r.map((c) => `<span>${c}</span>`).join("")).join("");
+
+// ---------------- radar ----------------
+const MOVE = [Math.sin(65 * D2R), Math.cos(65 * D2R)], RIGHT = [Math.cos(65 * D2R), -Math.sin(65 * D2R)];
+const cellAt = (k) => [-38 + k * 5.9 * MOVE[0], -50 + k * 5.9 * MOVE[1]];
+const others = [[-52, -72, 8, 47], [-6, -82, 7, 44], [-74, -20, 7, 40], [-12, -36, 6, 39], [30, -70, 6, 42]];
+const nz = (x, y, s) => { // value noise via sin hash, smooth
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const H = (a, b) => { const t = Math.sin(a * 127.1 + b * 311.7 + s * 74.7) * 43758.5453; return t - Math.floor(t); };
+  const a = H(xi, yi), b = H(xi + 1, yi), c = H(xi, yi + 1), d = H(xi + 1, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+const fbm = (x, y, s) => nz(x, y, s) * .55 + nz(x * 2.2, y * 2.2, s + 1) * .3 + nz(x * 4.7, y * 4.7, s + 2) * .15;
+function dbz(x, y, k) {
+  let v = 0;
+  // frontal band NW of the radar, drifting SE
+  const n = x * .6 - y * .8, a = x * .8 + y * .6, n0 = -66 + k * 2.2;
+  const band = Math.exp(-(((n - n0) / 10) ** 2)), strat = Math.exp(-(((n - n0 + 22) / 17) ** 2));
+  const tex = fbm(a / 22 + k * .05, n / 22, 5);
+  v = Math.max(v, band * (14 + 40 * tex), strat * (10 + 26 * fbm(a / 30, n / 30 + k * .03, 9)));
+  // supercell, storm-relative coordinates
+  const [cx, cy] = cellAt(k), dx = x - cx, dy = y - cy, s = dx * MOVE[0] + dy * MOVE[1], q = dx * RIGHT[0] + dy * RIGHT[1];
+  const tx = fbm(x / 7, y / 7, 2);
+  const core = Math.exp(-(((s - 2.5) / 8.5) ** 2) - (((q + 2) / 6) ** 2));
+  const ffd = Math.exp(-(((s - 24) / 20) ** 2) - (((q + 6) / 9) ** 2)) * clamp((s + 4) / 6, 0, 1);
+  const hm = [-5.5, 5.5], hr = Math.hypot(s - hm[0], q - hm[1]), ha = Math.atan2(q - hm[1], s - hm[0]);
+  const hook = Math.exp(-(((hr - 5.2) / 1.8) ** 2)) * clamp((Math.cos(ha - 2.2) + .2) / 1.2, 0, 1);
+  v = Math.max(v, core * (60 + 12 * tx), ffd * (28 + 22 * tx), hook * (34 + 16 * tx));
+  for (const [ox, oy, r, m] of others) { const ex = ox + k * 5.4 * MOVE[0], ey = oy + k * 5.4 * MOVE[1], d = Math.hypot(x - ex, y - ey) / r; v = Math.max(v, Math.exp(-d * d) * (m - 8 + 12 * tx)); }
+  // ground clutter
+  const rr = Math.hypot(x, y); if (rr < 9) v = Math.max(v, (9 - rr) * 2.4 * nz(x * 1.3, y * 1.3, 4) + 6);
+  return v;
+}
+const RKM = 90;
+function drawRadar(k) {
+  const g = viz.setup($("rd")), { ctx, p, w, h, dpr } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 1;
+  const ink = [0, 1, 2].map((i) => 0), I = rgbOf(p.ink), A = rgbOf(p.accent);
+  viz.raster(g, (d) => {
+    for (let py = 0; py < g.H; py += g.cell) for (let px = 0; px < g.W; px += g.cell) {
+      const xc = (px / dpr - cx) / R, yc = (py / dpr - cy) / R; if (xc * xc + yc * yc > 1) continue;
+      const z = dbz(xc * RKM, -yc * RKM, k), t = viz.bayer(g, px, py);
+      if (z >= 60) { if (t < .88) viz.put(d, g, px, py, A, 255); continue; }
+      const qv = viz.quant(clamp((z - 12) / 52, 0, 1), t, 5); if (qv) viz.put(d, g, px, py, I, qv * 255);
+    }
+  });
+  ctx.lineWidth = g.hair; ctx.strokeStyle = p.faint;
+  for (let a = 0; a < 360; a += 30) { const r = a * D2R; ctx.beginPath(); ctx.moveTo(cx + Math.sin(r) * 10, cy - Math.cos(r) * 10); ctx.lineTo(cx + Math.sin(r) * R, cy - Math.cos(r) * R); ctx.stroke(); }
+  ctx.strokeStyle = p.dim;
+  for (const rk of [30, 60, 90]) { ctx.beginPath(); ctx.arc(cx, cy, rk / RKM * R, 0, 7); ctx.stroke(); }
+  ctx.font = `8px ${p.mono}`;
+  for (const rk of [30, 60]) viz.text(g, rk, cx + 2, cy - rk / RKM * R + 6, p.dim, "left", "middle", true);
+  viz.text(g, "N", cx, 7, p.ink, "center", "middle", true);
+  viz.line(g, cx - 4, viz.snap(g, cy), cx + 4, viz.snap(g, cy), p.ink); viz.line(g, viz.snap(g, cx), cy - 4, viz.snap(g, cx), cy + 4, p.ink);
+  // storm track: past positions, forecast to +45 min
+  const P = (x, y) => [cx + x / RKM * R, cy - y / RKM * R], [sx, sy] = cellAt(k);
+  ctx.strokeStyle = p.ink;
+  for (let j = 1; j <= 4; j++) { const [x, y] = P(...cellAt(k - j * 1.7)); ctx.beginPath(); ctx.moveTo(x - 2, y - 2); ctx.lineTo(x + 2, y + 2); ctx.moveTo(x + 2, y - 2); ctx.lineTo(x - 2, y + 2); ctx.stroke(); }
+  const [x0, y0] = P(sx, sy), [x1, y1] = P(sx + 53 * MOVE[0], sy + 53 * MOVE[1]);
+  const lx = x0 + 12, ly2 = y0 + 16;
+  viz.line(g, x0 + 8 * MOVE[0], y0 - 8 * MOVE[1], x1, y1, p.ink, true);
+  for (let m = 1; m <= 3; m++) { const [tx, ty] = P(sx + m * 17.6 * MOVE[0], sy + m * 17.6 * MOVE[1]); viz.line(g, tx - RIGHT[0] * 3, ty + RIGHT[1] * 3, tx + RIGHT[0] * 3, ty - RIGHT[1] * 3, p.ink); }
+  viz.text(g, "+45", x1 + 3, y1 - 5, p.ink, "left", "middle", true);
+  viz.text(g, "C3 TVS", lx, ly2, p.ink, "left", "middle", true);
+}
+let probe;
+function rgbOf(c) { probe ||= document.createElement("canvas").getContext("2d"); probe.fillStyle = "#000"; probe.fillStyle = c; const s = probe.fillStyle; return s[0] === "#" ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number); }
+function drawSweep(t) {
+  const g = viz.setup($("rd-sw")), { ctx, p, w, h } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 1, a = ((t * 50) % 360) * D2R;
+  viz.line(g, cx, cy, cx + Math.sin(a) * R, cy - Math.cos(a) * R, tok(document.body, "--hi"));
+  ctx.font = `8px ${p.mono}`;
+  viz.text(g, `AZ ${String(Math.round(a / D2R) % 360).padStart(3, "0")}`, w - 2, h - 5, p.dim, "right");
+  viz.text(g, "90 KM", 2, h - 5, p.dim, "left");
+}
+$("cells").innerHTML = [
+  ["C3", "245/38 kt · VIL 61 · MESH 1.9 · TVS", "66 dBZ", true],
+  ["C1", "240/35 kt · VIL 34 · MESH 0.8 in", "54"],
+  ["C7", "250/41 kt · VIL 22 · MESH 0.4 in", "49"],
+  ["C4", "236/31 kt · VIL 17", "46"],
+  ["L2", "Line seg · 300/22 kt · 140 km", "52"],
+].map(([a, b, c, hot]) => [a, b, c].map((s, i) => `<span${hot && i !== 1 ? ' class="iu-accent"' : hot ? ' class="iu-hi"' : ""}>${s}</span>`).join("")).join("");
+{
+  const vals = Array.from({ length: 14 }, (_, i) => (i + .5) / 14), acc = [[0, 11], [0, 12], [0, 13]];
+  viz.heatmap($("ramp"), [vals], { accent: acc, gap: 1 });
+}
+
+// ---------------- forecast ----------------
+const FH = 49;
+const fT = [], fTd = [], pop = [];
+{
+  const r = viz.seeded(48);
+  for (let hh = 0; hh < FH; hh++) {
+    const loc = (hh + 12) % 24; // local hour (CST), now 12:00
+    const diurnal = Math.sin((loc - 9) / 24 * Math.PI * 2);
+    let t, td, pp;
+    if (hh < 13) { t = 21.2 + 1.4 * diurnal - (hh > 3 && hh < 9 ? 1.6 * Math.sin((hh - 3) / 6 * Math.PI) : 0); td = 18.9 - hh * .05; pp = hh < 2 ? 40 + hh * 18 : hh < 9 ? 82 - (hh - 4) ** 2 * 1.5 : 55 + (hh - 9) * 6; }
+    else if (hh < 17) { const f = (hh - 13) / 4; t = 20.4 - f * 11.6; td = 18.4 - f * 13.5; pp = 78 - f * 50; }
+    else { const cool = 8.8 - (hh - 17) * .12; t = cool + 4.2 * diurnal; td = 4.6 - (hh - 17) * .2 + .8 * diurnal; pp = Math.max(0, 22 - (hh - 17) * 2.2); }
+    fT.push(t + (r() - .5) * .4); fTd.push(Math.min(t - .2, td + (r() - .5) * .5)); pop.push(clamp(pp + (r() - .5) * 6, 0, 100));
+  }
+}
+const fWind = [[170, 18], [180, 20], [190, 22], [200, 24], [210, 26], [300, 23], [320, 20], [330, 18], [340, 16], [340, 14], [350, 12], [360, 9], [10, 7], [20, 6], [40, 5], [100, 5], [150, 8]];
+const DAY = ["THU", "FRI", "SAT", "SUN"];
+const flab = (hh) => { const z = (18 + hh) % 24, d = DAY[Math.floor((18 + hh) / 24)]; return { z, d }; };
+const fticks = [];
+for (let hh = 0; hh <= 48; hh += 6) { const { z, d } = flab(hh); fticks.push({ at: hh / 48, label: z === 0 || hh === 0 ? `${d} ${String(z).padStart(2, "0")}Z` : `${String(z).padStart(2, "0")}Z` }); }
+function drawForecast() {
+  viz.linePlot($("fc-t"), [fT, fTd], { fill: true, min: -8, max: 26, yTicks: [0, 10, 20], format: (v) => v + "°", xTicks: fticks, refLines: [{ value: 0, label: "frz" }] });
+  const g = viz.setup($("fc-w")), { ctx, p, w, h } = g;
+  ctx.lineWidth = 1;
+  fWind.forEach(([d, s], i) => { const L = 17, x = 10 + (i / (fWind.length - 1)) * (w - 20), r = d * D2R; barb(ctx, x - Math.sin(r) * L / 2, h / 2 + Math.cos(r) * L / 2, d, s, L, p.ink); }); // staffs centred on the row
+}
+let lastPopIdx = -1;
+function drawPop(idx) { viz.bars($("fc-pop"), pop.map((v) => v / 100), { accentIndex: idx, gap: 2 }); }
+
+// ---------------- loop ----------------
+const LOOP = 150, ZTOP = grid[N - 1].z;
+let lastK = -1, frameLast = -1;
+function staticDraws() { drawSkewBg(); drawStation(); drawWind(); drawForecast(); lastK = -1; lastPopIdx = -1; }
+staticDraws();
+document.fonts?.ready.then(staticDraws);
+
+iuLoop((frame, t) => {
+  // radiosonde ascent at ~5 m/s, loops after burst
+  const ph = (0.58 + t / LOOP) % 1, z = ph * ZTOP, kf = kAtZ(z), i = Math.min(N - 2, kf | 0), f = kf - i;
+  const pb = grid[i].p + (grid[i + 1].p - grid[i].p) * f;
+  drawSkewFg(pb); drawBarbs(pb); drawHodo(z);
+  if (frame % 6 === 0) {
+    const asc = 5.1 + .35 * Math.sin(t * 1.7) + .15 * Math.sin(t * 4.3), el = z / 5.1;
+    $("m-p").innerHTML = `${Math.floor(pb)}<span class="lo">.${Math.floor((pb % 1) * 10)}</span><span class="unit">hPa</span>`;
+    $("m-z").innerHTML = `${thou(z)}<span class="unit">m</span>`;
+    $("m-a").innerHTML = `${asc.toFixed(1)}<span class="unit">m/s</span>`;
+    const dr = 2 + z * 0.0045 + z * z * 1.9e-7;
+    $("m-d").innerHTML = `${Math.floor(dr)}<span class="lo">.${Math.floor((dr % 1) * 10)}</span><span class="unit">km</span>`;
+    $("sk-meta").textContent = `T+${String(Math.floor(el / 60)).padStart(2, "0")}:${String(Math.floor(el % 60)).padStart(2, "0")} · 1 Hz · ${grid.filter((q) => q.p >= pb).length * 4} obs`;
+    $("f-asc-n").textContent = `${String(Math.round(pb)).padStart(4, "0")}/100 hPa`;
+  }
+  // station readouts
+  if (frame % 15 === 0) {
+    const T = 22.4 + .1 * Math.round(Math.sin(t * .7) * 1.4), Td = 19.1 + .1 * Math.round(Math.sin(t * .5 + 1)), pr = 1004.2 - .1 * Math.round((t / 20) % 3);
+    $("m-t").innerHTML = `${Math.floor(T)}<span class="lo">.${Math.round((T % 1) * 10) % 10}</span><span class="unit">°C</span>`;
+    $("m-td").textContent = Td.toFixed(1);
+    $("m-pr").innerHTML = `${Math.floor(pr)}<span class="lo">.${Math.round((pr % 1) * 10) % 10}</span><span class="unit">hPa</span>`;
+    $("m-rh").innerHTML = `${Math.round(100 * es(Td) / es(T))}<span class="unit">%</span>`;
+  }
+  if (frame % 30 === 0) {
+    windSample(); drawWind();
+    $("m-ws").innerHTML = `${Math.round(wspd[wspd.length - 1])}<span class="lo">G${Math.round(wgst[wgst.length - 1])}</span><span class="unit">kt</span>`;
+    $("m-wd").textContent = String(170 + Math.round((Math.sin(t * .3) * 8) / 10) * 10).padStart(3, "0");
+  }
+  // radar loop: 12 volume scans, 5 min apart, last frame held
+  const step = Math.floor(t / .7 + 9) % 16, k = Math.min(step, 11);
+  if (k !== lastK) {
+    lastK = k; drawRadar(k);
+    const tot = 18 * 60 + 52 - (11 - k) * 5, tt = `${Math.floor(tot / 60)}:${String(tot % 60).padStart(2, "0")}Z`;
+    $("rd-time").textContent = tt;
+    $("rd-n").textContent = `${String(k + 1).padStart(2, "0")}/12 · ${tt}`;
+  }
+  drawSweep(t);
+  // forecast cursor
+  const cu = (t / 28) % 1, hIdx = Math.round(cu * 48);
+  if (hIdx !== lastPopIdx) {
+    lastPopIdx = hIdx; drawPop(hIdx);
+    const { z: zz, d } = flab(hIdx);
+    $("fc-read").textContent = `+${String(hIdx).padStart(2, "0")} h · ${d} ${String(zz).padStart(2, "0")}Z · ${fT[hIdx].toFixed(1)}° / ${fTd[hIdx].toFixed(1)}° · PoP ${Math.round(pop[hIdx])}%`;
+  }
+  const gc = viz.setup($("fc-cur")); viz.playhead(gc, cu * gc.w);
+  $("fc-n").textContent = `+${String(hIdx).padStart(2, "0")}/48 h`;
+});
+</script>
+</body>
+</html>

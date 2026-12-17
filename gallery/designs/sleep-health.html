@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sleep · Last night</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body { display: flex; flex-direction: column; gap: 11px; padding: 0 16px; box-sizing: border-box; }
+
+  /* phone chrome: status bar, bottom text tabs, home indicator */
+  .status { flex: none; display: flex; justify-content: space-between; align-items: center; height: 44px; padding: 6px 6px 0; color: var(--hi); text-transform: uppercase; }
+  .status .t { font: 400 15px/1 var(--font-num); letter-spacing: 0; }
+  .status .r { display: flex; gap: 10px; color: var(--ink); }
+  /* the screen is the panel: rules and the title block run to its edges */
+  .iu-head { margin: -6px -16px 0; padding: 0 16px 6px; }
+  .iu-tblock { max-width: none; margin: auto -16px -11px auto; }
+  .nav { flex: none; margin: 0 -16px; }
+  .nav .iu-ttabs { border-bottom: 0; border-top: 1px solid var(--line); padding: 4px 16px 0; }
+  .nav .iu-ttabs > * { padding: 10px 0 9px; border-bottom: 0; border-top: 1px solid transparent; margin: -5px 0 0; }
+  .nav .iu-ttabs > .is-on { border-top-color: var(--hi); }
+  .home { width: 134px; height: 3px; margin: 8px auto 8px; background: var(--ink); }
+
+  /* score hero */
+  .hero { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; align-items: end; }
+  .hero .xl { font-size: 92px; line-height: .8; letter-spacing: -.05em; margin: 8px 0 8px -4px; }
+  .hero .xl .lo { font-size: 22px; letter-spacing: -.01em; margin-left: 6px; }
+  .hero .note { color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+  .hero .note b { font-weight: 400; color: var(--hi); }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+  .facts > div { padding: 6px 0 5px 10px; border-left: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; }
+  .facts > div:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .facts > div:nth-last-child(-n+2) { border-bottom: 0; }
+  .facts .iu-num.is-sm { margin-top: 2px; }
+
+  .seven { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; text-transform: uppercase; color: var(--dim); margin-top: -2px; }
+  .seven > span b { display: block; font-weight: 400; color: var(--ink); }
+  .seven > span.is-on b { color: var(--hi); }
+  .iu-meters .iu-dim { text-align: right; }
+</style>
+</head>
+<body class="iu">
+  <div class="status"><span class="t">07:14</span><span class="r"><span>5G</span><span>84%</span></span></div>
+  <header class="iu-head">Sleep</header>
+
+  <section class="hero">
+    <div>
+      <span class="iu-label">Sleep score</span>
+      <span class="iu-num xl">84<span class="lo">/100</span></span>
+      <span class="note"><b>+6</b> vs 7-night · Good</span>
+    </div>
+    <div class="facts">
+      <div><span class="iu-label">Asleep</span><span class="iu-num is-sm" id="f-asleep">7<span class="unit">h</span> 02<span class="unit">m</span></span></div>
+      <div><span class="iu-label">Efficiency</span><span class="iu-num is-sm" id="f-eff">93<span class="unit">%</span></span></div>
+      <div><span class="iu-label">In bed</span><span class="iu-num is-sm" id="f-bed">7<span class="unit">h</span> 25<span class="unit">m</span></span></div>
+      <div><span class="iu-label">Latency</span><span class="iu-num is-sm">14<span class="unit">min</span></span></div>
+    </div>
+  </section>
+
+  <section class="iu-section">
+    <div class="iu-section-head"><span>Hypnogram</span><span id="cur">03:12 · Deep</span></div>
+    <div class="iu-viz" style="--h: 126px"><canvas id="hyp"></canvas></div>
+  </section>
+
+  <div class="iu-meters" id="stages"></div>
+
+  <section class="iu-section">
+    <div class="iu-section-head"><span>Heart rate · bpm</span><span id="hr-meta">Min 48 · Avg 55</span></div>
+    <div class="iu-viz" style="--h: 66px"><canvas id="hr"></canvas></div>
+  </section>
+
+  <section class="iu-section">
+    <div class="iu-section-head"><span>HRV · RMSSD ms</span><span id="hrv-meta">Avg 64 · Base 58</span></div>
+    <div class="iu-viz" style="--h: 52px"><canvas id="hrv"></canvas></div>
+  </section>
+
+  <div class="iu-metrics">
+    <div class="iu-metric"><span class="iu-label">Rest HR</span><span class="iu-num is-sm">48<span class="unit">bpm</span></span></div>
+    <div class="iu-metric"><span class="iu-label">Resp</span><span class="iu-num is-sm">13<span class="lo">.8</span><span class="unit">/min</span></span></div>
+    <div class="iu-metric"><span class="iu-label">Skin</span><span class="iu-num is-sm">-0<span class="lo">.3</span><span class="unit">°C</span></span></div>
+  </div>
+
+  <section class="iu-section">
+    <div class="iu-section-head"><span>7 nights · score</span><span>Avg 78 · Sleep 6h 51m</span></div>
+    <div class="iu-viz" style="--h: 38px"><canvas id="week"></canvas></div>
+    <div class="seven" id="seven"></div>
+  </section>
+
+  <dl class="iu-tblock"><div><dt>Night</dt><dd>Wed 16 → Thu 17 Dec</dd></div><div><dt>Recorded</dt><dd id="f-rec">23:41-07:06</dd></div><div><dt>Id</dt><dd>N-214</dd></div></dl>
+
+  <nav class="nav">
+    <div class="iu-ttabs is-spread"><button class="is-on">Night</button><button>Trends</button><button>Heart</button><button>Journal</button><button>Profile</button></div>
+    <div class="home"></div>
+  </nav>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const pad2 = (n) => String(Math.floor(n)).padStart(2, "0");
+  const START = 23 * 60 + 41; // 23:41, minutes of day
+  const clock = (m) => `${pad2(((START + m) / 60) % 24)}:${pad2((START + m) % 60)}`;
+  const NAMES = { W: "Awake", R: "REM", L: "Light", D: "Deep" }, LEVEL = { W: 0, R: 1, L: 2, D: 3 };
+
+  // ---------- the night: stage segments in minutes from 23:41 ----------
+  const SEGS = [
+    ["W", 14], ["L", 9], ["D", 34], ["L", 7], ["W", 2], ["L", 7], ["R", 8],
+    ["L", 16], ["D", 27], ["L", 14], ["R", 14],
+    ["L", 14], ["W", 3], ["L", 9], ["D", 19], ["L", 18], ["R", 18],
+    ["L", 21], ["D", 8], ["L", 19], ["R", 22],
+    ["W", 4], ["L", 37], ["R", 27], ["L", 14], ["W", 2], ["L", 26], ["R", 18], ["L", 8], ["W", 6],
+  ];
+  const segs = []; { let m = 0; for (const [s, d] of SEGS) { segs.push({ s, a: m, b: m + d }); m += d; } }
+  const TOTAL = segs.at(-1).b; // 445 min
+  const stageAt = (m) => segs.find((g) => m >= g.a && m < g.b) ?? segs.at(-1);
+  const totals = { W: 0, R: 0, L: 0, D: 0 };
+  for (const g of segs) totals[g.s] += g.b - g.a;
+  const asleep = TOTAL - totals.W;
+
+  // per-minute heart rate and RMSSD, shaped by circadian dip and stage
+  const rnd = viz.seeded(9), hr = [], hrv = [];
+  { let h = 62, v = 40;
+    for (let m = 0; m < TOTAL; m++) {
+      const s = stageAt(m).s, c = Math.sin(Math.PI * Math.min(1, m / 410));
+      const th = 57 - 8 * c + { W: 8, R: 3.5, L: 0, D: -2 }[s] + (rnd() - 0.5) * (s === "R" ? 5 : 2);
+      const tv = 52 + 10 * c + { W: -18, R: -11, L: 2, D: 16 }[s] + (rnd() - 0.5) * 8;
+      h += (th - h) * 0.35; v += (tv - v) * 0.3;
+      hr.push(h); hrv.push(v);
+    } }
+  const hrMin = Math.min(...hr.slice(15)), hrAvg = hr.reduce((a, b) => a + b) / TOTAL;
+  const hrvAvg = hrv.reduce((a, b) => a + b) / TOTAL;
+  $("hr-meta").textContent = `Min ${Math.round(hrMin)} at ${clock(hr.indexOf(hrMin))} · Avg ${Math.round(hrAvg)}`;
+  $("hrv-meta").textContent = `Avg ${Math.round(hrvAvg)} · Base 58`;
+  $("f-asleep").innerHTML = `${Math.floor(asleep / 60)}<span class="unit">h</span> ${pad2(asleep % 60)}<span class="unit">m</span>`;
+  $("f-rec").textContent = `${clock(0)}-${clock(TOTAL)}`;
+  $("f-eff").innerHTML = `${Math.round((asleep / TOTAL) * 100)}<span class="unit">%</span>`;
+  $("stages").innerHTML = ["W", "R", "L", "D"].map((s) => {
+    const d = totals[s];
+    return `<span>${NAMES[s]}</span><span class="v">${Math.floor(d / 60)}:${pad2(d % 60)} · ${pad2((d / TOTAL) * 100)}%</span><span class="iu-meter" style="--v:${(d / 240).toFixed(3)}"></span>`;
+  }).join("");
+
+  // 7 nights, oldest first; the last is tonight's
+  const WEEK = [["Fri", 76], ["Sat", 71], ["Sun", 82], ["Mon", 74], ["Tue", 69], ["Wed", 78], ["Thu", 84]];
+  $("seven").innerHTML = WEEK.map(([d, v], i) => `<span class="${i === 6 ? "is-on" : ""}">${d}<b>${v}</b></span>`).join("");
+
+  // ---------- dither patterns (Bayer 4x4, one CSS px per cell) ----------
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function pattern(g, color, dens) {
+    const key = color + dens + g.dpr; g.ctx._pats ||= {};
+    if (g.ctx._pats[key]) return g.ctx._pats[key];
+    const c = document.createElement("canvas"), cell = g.cell; c.width = c.height = cell * 4;
+    const x = c.getContext("2d"); x.fillStyle = color;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (dens > (BAY[j * 4 + i] + 0.5) / 16) x.fillRect(i * cell, j * cell, cell, cell);
+    const pt = g.ctx.createPattern(c, "repeat"); pt.setTransform(new DOMMatrix([1 / g.dpr, 0, 0, 1 / g.dpr, 0, 0]));
+    return (g.ctx._pats[key] = pt);
+  }
+
+  // ---------- hypnogram: one lane per stage, dithered bars, step connectors, replay cursor ----------
+  const DENS = { W: 0.3, R: 0.62, L: 0.42, D: 1 };
+  function drawHyp(cur) {
+    const g = viz.setup($("hyp")), { ctx, w, h, p } = g, gx = 40, ax = 14, W = w - gx, lane = (h - ax) / 4;
+    const X = (m) => gx + (m / TOTAL) * W, LY = (s) => (LEVEL[s] + 0.5) * lane, bh = 9;
+    const now = stageAt(cur * TOTAL);
+    for (const s of ["W", "R", "L", "D"]) {
+      const y = viz.snap(g, LY(s));
+      viz.line(g, gx, y, w, y, p.line, true);
+      viz.text(g, NAMES[s], 0, y, s === now.s ? p.ink : p.dim);
+    }
+    for (const sg of segs) { // depth: sparse dither from the awake lane down to the stage
+      const x0 = X(sg.a), x1 = X(sg.b);
+      ctx.fillStyle = pattern(g, p.ink, 0.07); ctx.fillRect(x0, LY("W"), x1 - x0, LY(sg.s) - LY("W"));
+    }
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.beginPath();
+    segs.forEach((sg, i) => { if (i) { const x = viz.snap(g, X(sg.a)); ctx.moveTo(x, LY(segs[i - 1].s)); ctx.lineTo(x, LY(sg.s)); } });
+    ctx.stroke();
+    for (const sg of segs) {
+      const x0 = X(sg.a), x1 = X(sg.b), y = LY(sg.s) - bh / 2, on = sg === now;
+      ctx.fillStyle = on ? p.accent : pattern(g, p.ink, DENS[sg.s]);
+      ctx.fillRect(x0, y, Math.max(1, x1 - x0), bh);
+      if (!on) { ctx.fillStyle = p.ink; ctx.fillRect(x0, y, Math.max(1, x1 - x0), g.hair); }
+    }
+    for (let hh = 0; hh <= 7; hh++) { // hour ticks
+      const m = (hh + 1) * 60 - 41, x = viz.snap(g, X(m));
+      viz.line(g, x, h - ax, x, h - ax + 3, p.dim);
+      viz.text(g, pad2(hh), x, h - 4, p.dim, "center");
+    }
+    viz.playhead(g, gx + cur * W);
+  }
+
+  // bars centred in their column so the day labels below line up (scores from a 50 floor)
+  function drawWeek() {
+    const g = viz.setup($("week")), { ctx, w, h, p } = g, pitch = w / WEEK.length, bw = Math.round(pitch * 0.46);
+    viz.line(g, 0, viz.snap(g, h - g.hair), w, viz.snap(g, h - g.hair), p.faint);
+    WEEK.forEach(([, v], i) => {
+      const x = Math.round((i + 0.5) * pitch - bw / 2), bh = Math.round(((v - 50) / 40) * (h - 1)), on = i === WEEK.length - 1;
+      ctx.fillStyle = on ? p.accent : p.dim; ctx.fillRect(x, h - bh, bw, bh);
+      if (!on) { ctx.fillStyle = p.ink; ctx.fillRect(x, h - bh, bw, g.hair); }
+    });
+  }
+
+  // ---------- replay: the cursor walks the night in 36 s ----------
+  let lastTheme = null;
+  iuLoop((frame, t) => {
+    const cur = ((t / 36 + 0.42) % 1) * 0.999, m = Math.floor(cur * TOTAL), sg = stageAt(m);
+    drawHyp(cur);
+    const opts = { playhead: cur };
+    viz.linePlot($("hr"), [hr], { ...opts, min: 42, max: 70, yTicks: [50, 60], fill: true });
+    viz.linePlot($("hrv"), [hrv], { ...opts, min: 15, max: 95, yTicks: [30, 80], refLines: [{ value: 58 }] });
+    $("cur").textContent = `${clock(m)} · ${NAMES[sg.s]} · ${Math.round(hr[m])} bpm · ${Math.round(hrv[m])} ms`;
+    const th = document.body.dataset.theme ?? "";
+    if (frame % 6 === 0 && th !== lastTheme) { lastTheme = th; drawWeek(); }
+  });
+  document.fonts.ready.then(drawWeek);
+</script>
+</body>
+</html>

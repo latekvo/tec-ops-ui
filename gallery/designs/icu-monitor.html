@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ICU Monitor · Bed 07</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: grid; grid-template-rows: 594px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  .iu-panel { min-height: 0; }
+  .lower { display: grid; grid-template-columns: 760px 300px minmax(0, 1fr); gap: 8px; min-height: 0; }
+
+  /* patient strip */
+  .pt { display: flex; align-items: baseline; gap: 20px; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+  .pt b { font-weight: 400; color: var(--ink); margin-left: 6px; }
+  .pt .clock { margin-left: auto; font: var(--num-weight) var(--fs-num-sm)/1 var(--font-num); color: var(--hi); letter-spacing: 0; }
+
+  /* channel rows: sweep trace | numerics */
+  .chans { display: grid; grid-template-rows: 108px 69px 94px 86px 62px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: -2px; }
+  .ch { display: grid; grid-template-columns: minmax(0, 1fr) 336px; min-height: 0; }
+  .ch + .ch { border-top: 1px solid var(--line); }
+  .wave { position: relative; min-width: 0; }
+  .wave > canvas { position: absolute; inset: 0; }
+  .tag { position: absolute; left: 40px; top: 4px; padding: 0 3px; color: var(--dim); text-transform: uppercase; white-space: nowrap;
+         background: color-mix(in srgb, var(--panel) 80%, transparent); }
+  .tag b { font-weight: 400; color: var(--ink); }
+
+  .nums { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+          column-gap: 14px; padding: 6px 0 7px 14px; border-left: 1px solid var(--line); min-height: 0; }
+  .nums > .k { grid-column: 1 / 3; display: flex; gap: 10px; align-items: baseline; color: var(--ink); text-transform: uppercase; white-space: nowrap; }
+  .nums > .k i { font-style: normal; color: var(--dim); }
+  .nums > .lim { grid-column: 3; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+                 font-size: var(--fs-micro); line-height: 1.25; color: var(--dim); text-transform: uppercase; }
+  .nums > .lim b { font-weight: 400; color: var(--ink); font-size: var(--fs-label); }
+  .nums .iu-num.big { grid-column: 1; grid-row: 2; align-self: end; font-size: var(--fs-big, 64px); line-height: .82; letter-spacing: -.035em; }
+  .nums .iu-num.big .unit { letter-spacing: var(--track); }
+  .nums .iu-num.big .lo { font-size: .55em; letter-spacing: -.02em; margin-left: 6px; }
+  .nums > .sub { grid-column: 2; grid-row: 2; align-self: end; display: flex; flex-direction: column; gap: 2px; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+  .nums > .sub b, .nums > .sub2 b { font-weight: 400; color: var(--ink); }
+  .nums > .sub2 { grid-column: 1 / 4; grid-row: 2; align-self: center; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nums > .sub2 > span { display: flex; flex-direction: column; gap: 2px; color: var(--dim); text-transform: uppercase; padding-left: 10px; border-left: 1px solid var(--line); }
+  .nums > .sub2 > span:first-child { padding-left: 0; border-left: 0; }
+  .nums > .sub2 em { font: var(--num-weight) var(--fs-num-sm)/1 var(--font-num); color: var(--hi); font-style: normal; letter-spacing: -.01em; }
+  .nums > .sub2 em small { font: 400 var(--fs-micro)/1 var(--font-mono); color: var(--dim); margin-left: 3px; letter-spacing: var(--track); }
+  .nums .iu-chip { visibility: hidden; }
+  .nums .iu-chip.is-on { visibility: visible; }
+
+  .strip .iu-metric > .iu-label { color: var(--ink); }
+  .strip .iu-metric .note { display: block; color: var(--dim); text-transform: uppercase; white-space: nowrap; }
+
+  /* trends */
+  .tsec { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+  .tsec .iu-ttabs { border: 0; }
+  .trows { position: relative; display: grid; grid-template-rows: 14px repeat(5, minmax(0, 1fr)) 14px; flex: 1 1 0; min-height: 0; margin-top: 4px; }
+  .tr { display: grid; grid-template-columns: 96px minmax(0, 1fr); min-height: 0; }
+  .tr + .tr { border-top: 1px solid var(--line); }
+  .tr.axis, .tr.ev { border-top: 0; }
+  .tk { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; column-gap: 4px; padding-right: 10px; text-transform: uppercase; }
+  .tk > span { color: var(--ink); }
+  .tk > b { grid-row: 1 / span 2; grid-column: 2; align-self: center; font: var(--num-weight) 18px/1 var(--font-num); color: var(--hi); letter-spacing: -.01em; }
+  .tk > i { font-style: normal; color: var(--dim); font-size: var(--fs-micro); }
+  .tc { position: relative; min-width: 0; }
+  .tc > canvas { position: absolute; inset: 0; }
+  .trows > canvas.evl { position: absolute; top: 0; left: 96px; width: calc(100% - 96px); height: calc(100% - 14px); pointer-events: none; }
+
+  .iu-matrix .p { color: var(--hi); }
+  .iu-log .pri { color: var(--dim); }
+</style>
+</head>
+<body class="iu">
+  <!-- bedside: waveforms + numerics -->
+  <article class="iu-panel">
+    <header class="iu-head">Bedside monitor</header>
+    <div class="pt">
+      <span>MRN<b>0418-2273</b></span>
+      <span>M<b>71 Y</b></span>
+      <span>Wt<b>82 kg · 178 cm</b></span>
+      <span>Adm<b>D3 · 14 h</b></span>
+      <span>Dx<b>Septic shock · CAP</b></span>
+      <span>Pace<b>Off</b></span>
+      <span>Arrh<b>Full</b></span>
+      <span>Profile<b>Adult · ICU</b></span>
+      <span class="clock" id="clock">03:38:12</span>
+    </div>
+
+    <div class="chans">
+      <div class="ch">
+        <div class="wave"><canvas id="w-ii"></canvas><span class="tag"><b>II</b> · ×1 · Mon 0.5-40 Hz · 25 mm/s</span></div>
+        <div class="nums">
+          <span class="k">HR<i>Src ECG II</i></span>
+          <span class="lim">Lim<b>130</b><b>50</b></span>
+          <span class="iu-num big" id="n-hr">112<span class="unit">bpm</span></span>
+          <span class="sub"><span>Rhythm <b>Sinus tachy</b></span><span>PVC <b id="n-pvc">3</b>/min</span><span>ST-II <b>+0.8</b> mm</span></span>
+        </div>
+      </div>
+      <div class="ch">
+        <div class="wave"><canvas id="w-v5"></canvas><span class="tag"><b>V5</b> · ×1 · Mon</span></div>
+        <div class="nums">
+          <span class="k">ST · Interval<i>Lead II / V5</i></span>
+          <span class="sub2">
+            <span>ST-V5<em>-0.4<small>mm</small></em></span>
+            <span>QT<em id="n-qt">298<small>ms</small></em></span>
+            <span>QTc<em id="n-qtc">407<small>ms</small></em></span>
+          </span>
+        </div>
+      </div>
+      <div class="ch">
+        <div class="wave"><canvas id="w-art"></canvas><span class="tag"><b>ART</b> · Radial L · Scale 30-150 mmHg · Zero 19:52</span></div>
+        <div class="nums" style="--fs-big: 50px">
+          <span class="k">ART<i>mmHg</i></span>
+          <span class="lim">Sys<b>160/90</b>Map<b>110/65</b></span>
+          <span class="iu-num big" id="n-art">118/62<span class="lo">(81)</span></span>
+          <span class="sub"><span>PPV <b id="n-ppv">14</b> %</span><span>PR <b id="n-apr">112</b></span></span>
+        </div>
+      </div>
+      <div class="ch">
+        <div class="wave"><canvas id="w-pl"></canvas><span class="tag"><b>Pleth</b> · Finger R · Auto gain</span></div>
+        <div class="nums" style="--fs-big: 58px">
+          <span class="k">SpO2<span class="iu-chip is-on" id="chip">** SpO2 low</span></span>
+          <span class="lim">Lim<b>100</b><b>90</b></span>
+          <span class="iu-num big iu-accent" id="n-spo">87<span class="unit">%</span></span>
+          <span class="sub"><span>PR <b id="n-pr">112</b></span><span>PI <b id="n-pi">1.4</b></span><span>SQI <b>3/4</b></span></span>
+        </div>
+      </div>
+      <div class="ch">
+        <div class="wave"><canvas id="w-rs"></canvas><span class="tag"><b>Resp</b> · Imp · ×2 · 6.25 mm/s</span></div>
+        <div class="nums" style="--fs-big: 40px">
+          <span class="k">RR<i>Imp RA-LL</i></span>
+          <span class="lim">Lim<b>30</b><b>8</b></span>
+          <span class="iu-num big" id="n-rr">24<span class="unit">rpm</span></span>
+          <span class="sub"><span>Apnea <b>20</b> s</span><span>I:E <b>1:1.5</b></span></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="iu-metrics strip">
+      <div class="iu-metric"><span class="iu-label">NIBP · Auto 15 min</span><span class="iu-num">124/68<span class="lo">(86)</span><span class="unit">mmHg</span></span><span class="note">Last 03:30 · L arm</span></div>
+      <div class="iu-metric"><span class="iu-label">T1 · Core</span><span class="iu-num" id="n-t1">38.4<span class="unit">°C</span></span><span class="note">Blad cath · lim 39.0</span></div>
+      <div class="iu-metric"><span class="iu-label">T2 · Skin</span><span class="iu-num">36<span class="lo">.9</span><span class="unit">°C</span></span><span class="note">Axilla</span></div>
+      <div class="iu-metric"><span class="iu-label">ΔT</span><span class="iu-num">1<span class="lo">.5</span><span class="unit">°C</span></span><span class="note">Core - skin</span></div>
+      <div class="iu-metric"><span class="iu-label">CVP · Mean</span><span class="iu-num">9<span class="unit">mmHg</span></span><span class="note">IJ R · zero 19:52</span></div>
+      <div class="iu-metric"><span class="iu-label">Norepi</span><span class="iu-num">0<span class="lo">.08</span><span class="unit">µg/kg/min</span></span><span class="note">Pump 3 · 6.2 ml/h</span></div>
+    </div>
+
+    <dl class="iu-tblock"><div><dt>Bed</dt><dd>07</dd></div><div><dt>Unit</dt><dd>MICU East</dd></div><div><dt>Next NIBP</dt><dd id="nibp-next">06:48</dd></div><div><dt>Sheet</dt><dd>1/4</dd></div><div><dt>Id</dt><dd>BD-07</dd></div></dl>
+  </article>
+
+  <div class="lower">
+    <!-- 8 h trends -->
+    <article class="iu-panel">
+      <header class="iu-head">Trends</header>
+      <div class="tsec">
+        <div class="iu-section-head"><span>Median 1 min · 19:38 - 03:38</span>
+          <nav class="iu-ttabs"><button>1 h</button><button>4 h</button><button class="is-on">8 h</button><button>24 h</button></nav></div>
+        <div class="trows">
+          <div class="tr ev"><div class="tk"><i>Events</i></div><div class="tc"></div></div>
+          <div class="tr"><div class="tk"><span>HR</span><i>bpm</i><b id="tk-hr">112</b></div><div class="tc"><canvas id="t-hr"></canvas></div></div>
+          <div class="tr"><div class="tk"><span>ART</span><i>S/M/D</i><b>81</b></div><div class="tc"><canvas id="t-art"></canvas></div></div>
+          <div class="tr"><div class="tk"><span>SpO2</span><i>%</i><b id="tk-spo">87</b></div><div class="tc"><canvas id="t-spo"></canvas></div></div>
+          <div class="tr"><div class="tk"><span>RR</span><i>rpm</i><b id="tk-rr">24</b></div><div class="tc"><canvas id="t-rr"></canvas></div></div>
+          <div class="tr"><div class="tk"><span>T1</span><i>°C</i><b>38.4</b></div><div class="tc"><canvas id="t-t1"></canvas></div></div>
+          <div class="tr axis"><div class="tk"></div><div class="tc"><canvas id="t-ax"></canvas></div></div>
+          <canvas class="evl" id="t-ev"></canvas>
+        </div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Span</dt><dd>8 h</dd></div><div><dt>Recorded</dt><dd>480/480 min</dd></div><div><dt>Sheet</dt><dd>2/4</dd></div><div><dt>Id</dt><dd>TR-08</dd></div></dl>
+    </article>
+
+    <!-- ST / arrhythmia -->
+    <article class="iu-panel">
+      <header class="iu-head">ST and arrhythmia</header>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>QRS template · II</span><span>Now vs 19:40</span></div>
+        <div class="iu-viz" style="--h: 78px"><canvas id="st-tpl"></canvas></div>
+      </div>
+      <div class="iu-matrix" style="--cols: 7">
+        <span class="h"></span><span class="h">I</span><span class="h">II</span><span class="h">III</span><span class="h">aVR</span><span class="h">aVL</span><span class="h">aVF</span><span class="h">V5</span>
+        <span class="r">Now</span><span>+0.3</span><span class="p">+0.8</span><span>+0.5</span><span>-0.6</span><span>-0.1</span><span>+0.6</span><span>-0.4</span>
+        <span class="r">19:40</span><span>+0.1</span><span>+0.2</span><span>+0.1</span><span>-0.2</span><span>0.0</span><span>+0.1</span><span>-0.1</span>
+        <span class="r">Δ mm</span><span>+0.2</span><span class="p">+0.6</span><span>+0.4</span><span>-0.4</span><span>-0.1</span><span>+0.5</span><span>-0.3</span>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>PVC / min · 60 min</span><span>Cplt 0 · VT 0</span></div>
+        <div class="iu-viz" style="--h: 26px"><canvas id="st-pvc"></canvas></div>
+      </div>
+      <dl class="iu-tblock"><div><dt>ST point</dt><dd>J+60</dd></div><div><dt>Leads</dt><dd>II/V5</dd></div><div><dt>Sheet</dt><dd>3/4</dd></div><div><dt>Id</dt><dd>ST-02</dd></div></dl>
+    </article>
+
+    <!-- alarms -->
+    <article class="iu-panel">
+      <header class="iu-head">Alarms</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Active</span><span class="iu-num is-sm">01<span class="lo">/1 med</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Last 8 h</span><span class="iu-num is-sm">17<span class="lo">/14 ack</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Audio</span><span class="iu-num is-sm">On<span class="unit">vol 6/10</span></span></div>
+      </div>
+      <div class="iu-section" style="gap: 5px">
+        <div class="iu-section-head"><span>Log</span><span>* low · ** med · *** high</span></div>
+        <div class="iu-log" id="alog">
+          <span class="iu-accent">03:36:41</span><span class="is-alert">** SpO2 low  87 &lt; 90</span><span class="is-alert" id="al-dur">01:31</span>
+          <span>03:21:09</span><span>** HR high  132 &gt; 130</span><span>Ack</span>
+          <span>02:55:30</span><span>Art line flush · rezero</span><span>Inop</span>
+          <span>02:14:02</span><span>V5 lead off</span><span>00:46</span>
+          <span>01:47:33</span><span>* PVC &gt; 10/min</span><span>Ack</span>
+          <span>00:21:12</span><span>** MAP low  63 &lt; 65</span><span>04:10</span>
+          <span>23:02:44</span><span>** NIBP sys low  88 &lt; 90</span><span>Ack</span>
+          <span>22:10:17</span><span>SpO2 probe off</span><span>03:52</span>
+        </div>
+      </div>
+      <div class="iu-buttons" style="--cols: 4"><button class="iu-btn is-inverse">Silence</button><button class="iu-btn">Ack</button><button class="iu-btn">Limits</button><button class="iu-btn">Pause</button></div>
+      <dl class="iu-tblock"><div><dt>Bed</dt><dd>07</dd></div><div><dt>Active</dt><dd>01/17</dd></div><div><dt>Sheet</dt><dd>4/4</dd></div><div><dt>Id</dt><dd>AL-07</dd></div></dl>
+    </article>
+  </div>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const G = (x, s) => Math.exp(-(x * x) / (2 * s * s));
+  const mod = (a, n) => ((a % n) + n) % n;
+  const pad2 = (n) => String(Math.floor(n)).padStart(2, "0");
+  const hms = (s) => `${pad2(s / 3600 % 24)}:${pad2(s / 60 % 60)}:${pad2(s % 60)}`;
+  const mmss = (s) => `${pad2(s / 60)}:${pad2(s % 60)}`;
+
+  // ---------- beat schedule: sinus tachy ~112 with respiratory variation, one PVC every 37 beats ----------
+  const rnd = viz.seeded(11), beats = [];
+  { let t = 0, i = 0;
+    while (t < 96) {
+      const rr = (60 / 112) * (1 + 0.018 * Math.sin((t * 2 * Math.PI) / 2.5) + (rnd() - 0.5) * 0.025);
+      beats.push({ t, pvc: false, rr });
+      if (i % 37 === 20) { beats.push({ t: t + rr * 0.6, pvc: true }); t += 2 * rr; } else t += rr;
+      i++;
+    }
+    var BP = t; }
+  const ext = [...beats.map((b) => ({ ...b, t: b.t - BP })), ...beats, ...beats.map((b) => ({ ...b, t: b.t + BP }))];
+  function near(tm, back, fwd, fn) { // sum fn over beats within [tm-back, tm+fwd]
+    let lo = 0, hi = ext.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (ext[m].t < tm - back) lo = m + 1; else hi = m; }
+    let s = 0;
+    for (let i = lo; i < ext.length && ext[i].t < tm + fwd; i++) s += fn(tm - ext[i].t, ext[i]);
+    return s;
+  }
+  const wander = (t) => 0.035 * Math.sin((t * 2 * Math.PI) / 2.5) + 0.006 * Math.sin(t * 377) + 0.004 * Math.sin(t * 911.3);
+  const ecgII = (t) => near(mod(t, BP), 0.6, 0.3, (u, b) => b.pvc
+    ? 1.05 * G(u - 0.01, 0.03) - 0.45 * G(u - 0.075, 0.028) - 0.38 * G(u - 0.3, 0.07)
+    : 0.12 * G(u + 0.15, 0.022) - 0.07 * G(u + 0.022, 0.007) + 1.25 * G(u, 0.010) - 0.28 * G(u - 0.026, 0.009)
+      + 0.08 * G(u - 0.1, 0.05) + 0.30 * G(u - 0.24, 0.045)) + wander(t);
+  const ecgV5 = (t) => near(mod(t, BP), 0.6, 0.3, (u, b) => b.pvc
+    ? -0.9 * G(u - 0.015, 0.032) + 0.3 * G(u - 0.08, 0.03) + 0.35 * G(u - 0.3, 0.07)
+    : 0.08 * G(u + 0.15, 0.022) - 0.12 * G(u + 0.02, 0.007) + 1.5 * G(u, 0.011) - 0.15 * G(u - 0.028, 0.009)
+      - 0.04 * G(u - 0.1, 0.05) + 0.38 * G(u - 0.24, 0.05)) + wander(t + 1.1) * 0.7;
+
+  // arterial and pleth pulses: delayed after R, summed so tails overlap into a diastolic run-off
+  const artRaw = (t) => near(mod(t, BP), 2.4, 0, (u, b) => {
+    u -= 0.17; if (u < 0) return 0;
+    const a = b.pvc ? 0.5 : 1;
+    return a * ((u < 0.1 ? G(u - 0.1, 0.04) : G(u - 0.1, 0.1)) + 0.2 * G(u - 0.31, 0.03) + 0.5 * (1 - G(u, 0.08)) * Math.exp(-u / 0.6));
+  }) + 0.03 * Math.sin((t * 2 * Math.PI) / 2.5);
+  const plRaw = (t) => near(mod(t, BP), 2.4, 0, (u, b) => {
+    u -= 0.27; if (u < 0) return 0;
+    const a = b.pvc ? 0.4 : 1;
+    return a * ((u < 0.14 ? G(u - 0.14, 0.06) : G(u - 0.14, 0.17)) + 0.16 * G(u - 0.42, 0.06) + 0.25 * (1 - G(u, 0.1)) * Math.exp(-u / 0.5));
+  }) * (1 + 0.12 * Math.sin((t * 2 * Math.PI) / 2.5 - 1));
+  function calib(fn) { let mn = Infinity, mx = -Infinity; for (let t = 3; t < BP - 1; t += 0.004) { const v = fn(t); if (v < mn) mn = v; if (v > mx) mx = v; } return { mn, mx }; }
+  const ac = calib(artRaw), pc = calib(plRaw);
+  const art = (t) => 62 + ((artRaw(t) - ac.mn) / (ac.mx - ac.mn)) * (121 - 62);
+  const pleth = (t) => (plRaw(t) - pc.mn) / (pc.mx - pc.mn);
+
+  // respiration: irregular breaths around 24/min, inspiration 40 %
+  const rr2 = viz.seeded(5), breaths = [];
+  { let t = 0; while (t < 120) { const d = 2.5 * (1 + (rr2() - 0.5) * 0.18); breaths.push({ t, d, a: 0.82 + rr2() * 0.26 }); t += d; } var RP = t; }
+  const resp = (t) => {
+    const tm = mod(t, RP); let i = breaths.length - 1; while (breaths[i].t > tm) i--;
+    const b = breaths[i], f = (tm - b.t) / b.d;
+    const v = f < 0.4 ? (1 - Math.cos((Math.PI * f) / 0.4)) / 2 : (1 + Math.cos((Math.PI * (f - 0.4)) / 0.6)) / 2;
+    return v * b.a + 0.04 * Math.sin(t * 0.7) + near(mod(t, BP), 0.2, 0, (u) => 0.035 * G(u - 0.1, 0.04));
+  };
+
+  // ---------- sweep renderer: left-to-right with an erase gap, dither fill from cached Bayer patterns ----------
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function pattern(g, color, dens) {
+    const key = color + dens + g.dpr; g.ctx._pats ||= {};
+    if (g.ctx._pats[key]) return g.ctx._pats[key];
+    const c = document.createElement("canvas"), cell = g.cell; c.width = c.height = cell * 4;
+    const x = c.getContext("2d"); x.fillStyle = color;
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (dens > (BAY[j * 4 + i] + 0.5) / 16) x.fillRect(i * cell, j * cell, cell, cell);
+    const pt = g.ctx.createPattern(c, "repeat"); pt.setTransform(new DOMMatrix([1 / g.dpr, 0, 0, 1 / g.dpr, 0, 0]));
+    return (g.ctx._pats[key] = pt);
+  }
+  const PX_MM = 96 / 25.4;
+  function sweep(cv, fn, o) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, x0 = 36, W = w - x0;
+    const sp = o.mms * PX_MM, head = mod(o.t * sp, W), gap = 18, st = 0.5, pad = o.pad ?? 6;
+    const Y = (v) => pad + (1 - (v - o.min) / (o.max - o.min)) * (h - 2 * pad);
+    viz.line(g, viz.snap(g, x0 - 1), 0, viz.snap(g, x0 - 1), h, p.line);
+    for (const r of o.refs ?? []) {
+      const y = viz.snap(g, Y(r)); viz.line(g, x0, y, w, y, p.line, true);
+      viz.text(g, String(r), x0 - 5, y, p.dim, "right");
+    }
+    if (o.cal) { // 1 mV calibration step in the gutter
+      const y0 = Y(0), y1 = Y(1);
+      ctx.strokeStyle = p.dim; ctx.lineWidth = 1; ctx.beginPath();
+      ctx.moveTo(4, y0); ctx.lineTo(10, y0); ctx.lineTo(10, y1); ctx.lineTo(20, y1); ctx.lineTo(20, y0); ctx.lineTo(28, y0); ctx.stroke();
+      viz.text(g, "1mV", 15, Math.min(h - 6, y0 + 9), p.dim, "center");
+    }
+    if (o.gut) viz.text(g, o.gut, x0 - 5, h / 2, p.dim, "right");
+    const n = Math.floor(W / st) + 1, xs = new Float32Array(n), ys = new Float32Array(n), runs = [];
+    let a = -1;
+    for (let i = 0; i < n; i++) {
+      const x = i * st; let d = x - head; if (d < 0) d += W;
+      const on = d === 0 || d >= gap;
+      if (on) {
+        let dx = head - x; if (dx < 0) dx += W;
+        xs[i] = x0 + x; ys[i] = Y(fn(o.t - dx / sp));
+        if (a < 0) a = i;
+      }
+      if ((!on || i === n - 1) && a >= 0) { runs.push([a, on ? i : i - 1]); a = -1; }
+    }
+    if (o.fill) {
+      const sparse = pattern(g, p.ink, o.fill), dense = pattern(g, p.ink, Math.min(1, o.fill * 2.4));
+      for (const [s, e] of runs) {
+        ctx.beginPath(); ctx.moveTo(xs[s], h);
+        for (let i = s; i <= e; i++) ctx.lineTo(xs[i], ys[i]);
+        ctx.lineTo(xs[e], h); ctx.closePath(); ctx.fillStyle = sparse; ctx.fill();
+        ctx.beginPath();
+        for (let i = s; i <= e; i++) ctx.lineTo(xs[i], ys[i]);
+        for (let i = e; i >= s; i--) ctx.lineTo(xs[i], Math.min(h, ys[i] + 5));
+        ctx.closePath(); ctx.fillStyle = dense; ctx.fill();
+      }
+    }
+    ctx.strokeStyle = p.ink; ctx.lineWidth = o.lw ?? 1;
+    for (const [s, e] of runs) { ctx.beginPath(); for (let i = s; i <= e; i++) ctx.lineTo(xs[i], ys[i]); ctx.stroke(); }
+    // newest sample: a short bright tick so the write head reads
+    const hi = Math.floor(head / st);
+    if (hi < n) { ctx.fillStyle = p.ink; ctx.fillRect(xs[hi] - 1, ys[hi] - 1, 2, 2); }
+  }
+
+  // ---------- 8 h trend data (1/min from 19:38) ----------
+  const N = 480, tr = viz.seeded(23), sm = (x) => x * x * (3 - 2 * x), cl = (x) => Math.max(0, Math.min(1, x));
+  const T = { hr: [], sys: [], map: [], dia: [], spo: [], spoLow: [], rr: [], t1: [] };
+  let nz = [0, 0, 0, 0];
+  for (let i = 0; i < N; i++) {
+    nz = nz.map((v) => v * 0.85 + (tr() - 0.5));
+    let hr = 95 + 16 * sm(i / N) + nz[0] * 2.2;
+    if (i >= 459 && i <= 466) hr += 18 * Math.sin(((i - 459) / 7) * Math.PI);
+    let map = 73 + nz[1] * 1.6 - 9 * G(i - 200, 14) - 11 * G(i - 281, 12) + 8 * sm(cl((i - 292) / 60));
+    let spo = 95.4 + nz[2] * 0.7 - 8.4 * sm(cl((i - 458) / 20));
+    if (i >= 146 && i < 150) spo = NaN; // probe off
+    T.hr.push(hr); T.map.push(map); T.sys.push(map * 1.45 + nz[3]); T.dia.push(map * 0.77);
+    T.spo.push(spo); T.spoLow.push(i >= 466 ? spo : NaN);
+    T.rr.push(18 + 6 * sm(i / N) + nz[3] * 1.3);
+    T.t1.push(37.6 + 0.8 * sm(cl((i - 60) / 380)) + nz[1] * 0.04);
+  }
+  const EVENTS = [[87, "Lactate 3.1"], [214, "NE start 0.05"], [288, "Fluid 500"], [342, "NE 0.08"], [430, "Suction"]];
+
+  function drawTrends() {
+    const o = { refLines: [] };
+    viz.linePlot($("t-hr"), [T.hr], { min: 60, max: 150, yTicks: [130], fill: true });
+    viz.linePlot($("t-art"), [T.map, T.sys, T.dia], { min: 30, max: 150, yTicks: [65] });
+    { // NIBP readings every 15 min as hairline ticks from dia to sys
+      const cv = $("t-art"), g = { ctx: cv.getContext("2d"), w: cv.clientWidth, h: cv.clientHeight }, p = viz.palette(cv);
+      const Y = (v) => 6 + (1 - (v - 30) / 120) * (g.h - 12);
+      g.ctx.fillStyle = p.ink;
+      for (let i = 7; i < N; i += 15) { const x = Math.round((i / (N - 1)) * g.w); g.ctx.fillRect(x, Y(T.sys[i] + 5), 1, 1.5); g.ctx.fillRect(x, Y(T.dia[i] + 4), 1, 1.5); }
+    }
+    viz.linePlot($("t-spo"), [T.spo, T.spoLow], { min: 84, max: 100, yTicks: [90], accentSeries: 1 });
+    viz.linePlot($("t-rr"), [T.rr], { min: 8, max: 36, yTicks: [30] });
+    viz.linePlot($("t-t1"), [T.t1], { min: 36.5, max: 39.5, yTicks: [39], format: (v) => v.toFixed(1) });
+    { // time axis
+      const g = viz.setup($("t-ax")), { w, p } = g;
+      for (let hh = 0; hh <= 8; hh++) {
+        const i = hh * 60 + 22, x = viz.snap(g, (i / (N - 1)) * w);
+        if (i >= N) break;
+        viz.line(g, x, 0, x, 3, p.dim);
+        viz.text(g, `${pad2((20 + hh) % 24)}:00`, x, 9, p.dim, "center");
+      }
+      viz.text(g, "Now", w, 9, p.ink, "right");
+    }
+    { // event markers through every row
+      const g = viz.setup($("t-ev")), { w, h, p } = g;
+      for (const [i, label] of EVENTS) {
+        const x = viz.snap(g, (i / (N - 1)) * w);
+        viz.line(g, x, 12, x, h, p.faint, true);
+        viz.text(g, label, x + 3, 6, p.ink, "left");
+        g.ctx.fillStyle = p.ink; g.ctx.fillRect(x - 1, 2, 2, 8);
+      }
+    }
+  }
+
+  // ---------- ST template + PVC counts ----------
+  const tplN = 120, tplNow = [], tplRef = [];
+  for (let k = 0; k < tplN; k++) {
+    const u = -0.25 + (k / (tplN - 1)) * 0.7;
+    const base = 0.12 * G(u + 0.15, 0.022) - 0.07 * G(u + 0.022, 0.007) + 1.25 * G(u, 0.010) - 0.28 * G(u - 0.026, 0.009);
+    tplNow.push(base + 0.08 * G(u - 0.1, 0.05) + 0.30 * G(u - 0.24, 0.045));
+    tplRef.push(base * 0.97 + 0.02 * G(u - 0.1, 0.05) + 0.36 * G(u - 0.27, 0.05));
+  }
+  const pr = viz.seeded(41), pvc = Array.from({ length: 60 }, (_, i) => Math.max(0, Math.round(2.4 + 1.6 * Math.sin(i / 6) + (pr() - 0.5) * 3)));
+  pvc[59] = 3;
+  function drawST() {
+    viz.linePlot($("st-tpl"), [tplNow, tplRef], { min: -0.45, max: 1.35, refLines: [{ value: 0, label: "Iso" }], xTicks: [{ at: 0.5, label: "J+60" }] });
+    viz.bars($("st-pvc"), pvc.map((v) => v / 8), { gap: 1 });
+  }
+
+  // ---------- live loop ----------
+  const CLOCK0 = 3 * 3600 + 38 * 60 + 12, NIBP0 = 3 * 3600 + 30 * 60, AL0 = 3 * 3600 + 36 * 60 + 41;
+  const set = (id, html) => { const el = $(id); if (el._v !== html) { el._v = html; el.innerHTML = html; } };
+  iuLoop((frame, t) => {
+    sweep($("w-ii"), ecgII, { t, mms: 25, min: -0.65, max: 1.5, cal: true, lw: 1.1 });
+    sweep($("w-v5"), ecgV5, { t, mms: 25, min: -1.05, max: 1.7, pad: 4, cal: true });
+    sweep($("w-art"), art, { t, mms: 25, min: 30, max: 150, refs: [120, 60], fill: 0.16, pad: 4 });
+    sweep($("w-pl"), pleth, { t, mms: 25, min: -0.08, max: 1.12, fill: 0.12, gut: "×2" });
+    sweep($("w-rs"), resp, { t, mms: 6.25, min: -0.15, max: 1.3, gut: "×2" });
+
+    if (frame === 0) { drawTrends(); drawST(); }
+
+    const s = CLOCK0 + Math.floor(t);
+    set("clock", hms(s));
+    const k = Math.floor(t / 2);
+    const hr = 112 + [0, 1, -1, 2, 0, -2, 1, 0][k % 8];
+    set("n-hr", `${hr}<span class="unit">bpm</span>`);
+    set("n-pr", hr - 1); set("n-apr", hr);
+    set("tk-hr", hr);
+    const spo = [87, 87, 88, 87, 86, 87][Math.floor(t / 3) % 6];
+    set("n-spo", `${spo}<span class="unit">%</span>`); set("tk-spo", spo);
+    set("n-pi", ["1.4", "1.3", "1.4", "1.5"][Math.floor(t / 4) % 4]);
+    const sys = 118 + [0, 2, -1, 1, -2][Math.floor(t / 5) % 5], dia = 62 + [0, 1, 0, -1, 0][Math.floor(t / 5) % 5];
+    set("n-art", `${sys}/${dia}<span class="lo">(${Math.round(dia + (sys - dia) / 3)})</span>`);
+    set("n-ppv", [14, 13, 14, 15][Math.floor(t / 6) % 4]);
+    const rrv = [24, 24, 23, 25, 24][Math.floor(t / 5) % 5];
+    set("n-rr", `${rrv}<span class="unit">rpm</span>`); set("tk-rr", rrv);
+    const nib = s - NIBP0, left = 900 - (nib % 900);
+    set("nibp-next", mmss(left));
+    set("al-dur", mmss(s - AL0));
+    $("chip").classList.toggle("is-on", Math.floor(t * 2) % 2 === 0);
+  });
+  const redraw = () => { drawTrends(); drawST(); };
+  addEventListener("resize", redraw);
+  document.fonts.ready.then(redraw);
+</script>
+</body>
+</html>

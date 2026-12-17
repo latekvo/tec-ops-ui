@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Watch · Vitals</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 198px; height: 242px; overflow: hidden; }
+  body { position: relative; }
+  .face { position: absolute; inset: 12px 14px 10px; display: flex; flex-direction: column; gap: 6px; text-transform: uppercase; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
+  .hr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; align-items: end; }
+  .hr .iu-num { font-size: 44px; line-height: .95; }
+  .beat { display: inline-block; width: 5px; height: 5px; margin-left: 4px; vertical-align: 2px; background: var(--faint); }
+  .beat.is-on { background: var(--hi); }
+  .side { display: flex; flex-direction: column; gap: 4px; padding-bottom: 2px; }
+    /* HR zone strip: five cells, the current one in accent */
+  .zones { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; height: 5px; }
+  .zones > i { background: var(--faint); }
+  .zones > i.is-past { background: var(--dim); }
+  .zones > i.is-on { background: var(--accent); }
+  .steps { position: relative; flex: 1 1 0; min-height: 0; }
+  .steps .read { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center; }
+  .steps .iu-num { font-size: 28px; line-height: 1; }
+  .steps .iu-label { color: var(--dim); }
+  .foot { color: var(--ink); }
+  .foot .iu-dim, .side .iu-dim { margin-left: 3px; }
+</style>
+</head>
+<body class="iu">
+  <main class="face">
+    <div class="row"><span>ECG · Lead I</span><span class="iu-dim" id="clock">14:07</span></div>
+    <div class="hr">
+      <span class="iu-num"><span id="bpm">118</span><span class="unit">bpm</span><i class="beat" id="beat"></i></span>
+      <div class="side">
+        <div class="row"><span>Zone</span><span class="iu-hi" id="zn">2</span></div>
+        <div class="zones" id="zones"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="row"><span>HRV</span><span><span class="iu-hi" id="hrv">46</span><span class="iu-dim">ms</span></span></div>
+      </div>
+    </div>
+    <div class="iu-viz" style="--h: 46px"><canvas id="ecg"></canvas></div>
+    <div class="steps">
+      <canvas id="arc"></canvas>
+      <div class="read"><span class="iu-num" id="steps">6 842</span><span class="iu-label">of 10 000 steps</span></div>
+    </div>
+    <div class="row foot"><span>412<span class="iu-dim">kcal</span></span><span>Rest 54</span><span>4.9<span class="iu-dim">km</span></span></div>
+  </main>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const rnd = viz.seeded(7);
+  // beat train: HR wanders 112-124 (brisk walk), beat-to-beat jitter gives the HRV
+  const beats = [];
+  for (let t = 0.3; t < 900; ) { beats.push(t); t += 60 / (118 + 5 * Math.sin(t / 9) + 2 * Math.sin(t / 2.3)) + (rnd() - 0.5) * 0.03; }
+  const G = (x, mu, sd) => Math.exp(-((x - mu) ** 2) / (2 * sd * sd));
+  const WAVE = [[-0.15, 0.11, 0.022], [-0.028, -0.1, 0.007], [0, 1, 0.008], [0.024, -0.26, 0.009], [0.2, 0.27, 0.04]]; // P Q R S T
+  function ecg(t) {
+    let lo = 0, hi = beats.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (beats[m] <= t) lo = m; else hi = m - 1; }
+    let v = 0.04 * Math.sin(t * 1.4);
+    for (let k = Math.max(0, lo - 1); k <= Math.min(beats.length - 1, lo + 2); k++) for (const [mu, a, sd] of WAVE) v += a * G(t - beats[k], mu, sd);
+    return v;
+  }
+
+  const SPAN = 2.4, GAP = 9; // seconds across the trace, erase gap in px ahead of the write head
+  function drawEcg(now) {
+    const g = viz.setup($("ecg")), { ctx, w, h, p } = g, Y = (v) => h * 0.68 - v * h * 0.6;
+    ctx.fillStyle = p.line; // ECG paper: dot grid, a cross every 5th
+    for (let y = 2; y < h; y += 5) for (let x = 2; x < w; x += 5) ctx.fillRect(x, y, 1, 1);
+    for (let x = 2; x < w; x += 25) ctx.fillRect(x, 0, 1, h);
+    const head = ((now % SPAN) / SPAN) * w;
+    ctx.strokeStyle = p.ink; ctx.lineWidth = 1.25; ctx.beginPath();
+    let pen = false;
+    for (let x = 0; x <= w; x += 0.5) {
+      const back = (head - x + w) % w;
+      if (back > w - GAP) { pen = false; continue; }
+      const y = Y(ecg(now - (back / w) * SPAN));
+      pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y); pen = true;
+    }
+    ctx.stroke();
+    ctx.fillStyle = p.ink; ctx.fillRect(head - 1.5, Y(ecg(now)) - 1.5, 3, 3);
+  }
+
+  function drawArc(frac) {
+    const g = viz.setup($("arc")), { ctx, w, h, p } = g, N = 28;
+    const R = Math.min(w / 2, h) - 5, cx = w / 2, cy = h - 1, th = 7;
+    ctx.lineWidth = th;
+    for (let i = 0; i < N; i++) {
+      const a0 = Math.PI + (i / N) * Math.PI + 0.02, a1 = Math.PI + ((i + 1) / N) * Math.PI - 0.02;
+      ctx.strokeStyle = (i + 1) / N <= frac ? p.ink : p.faint;
+      ctx.beginPath(); ctx.arc(cx, cy, R - th / 2, a0, a1); ctx.stroke();
+    }
+    ctx.lineWidth = g.hair; // goal ticks: quarter marks on the inner rim
+    for (let q = 1; q <= 3; q++) {
+      const a = Math.PI + (q / 4) * Math.PI, r0 = R - th - 2, r1 = R - th - (q % 2 ? 4 : 6);
+      ctx.strokeStyle = p.dim;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
+    }
+    viz.text(g, "5K", cx, cy - R + th + 11, p.dim, "center", "middle");
+  }
+
+  const zoneCells = [...$("zones").children], ZONES = [[95, 113], [114, 133], [134, 152], [153, 171], [172, 190]];
+  let t0 = null, lastBeat = -1, steps = 6842;
+  iuLoop((frame, t) => {
+    if (t0 === null) t0 = t;
+    const now = 20 + (t - t0); // trace time; starts mid-session so the screen is already full
+    drawEcg(now);
+    let k = beats.findIndex((b) => b > now) - 1;
+    if (k !== lastBeat && k > 0) {
+      lastBeat = k;
+      const rr = beats[k] - beats[k - 1], bpm = Math.round(60 / rr);
+      $("bpm").textContent = bpm;
+      const z = ZONES.findIndex(([a, b]) => bpm <= b);
+      zoneCells.forEach((c, i) => { c.className = i === z ? "is-on" : i < z ? "is-past" : ""; });
+      $("zn").textContent = z + 1;
+      let s = 0; for (let j = k - 7; j < k; j++) s += (beats[j + 1] - beats[j] - (beats[j] - beats[j - 1])) ** 2; // RMSSD
+      $("hrv").textContent = Math.round(Math.sqrt(s / 7) * 1000 + 30);
+    }
+    $("beat").classList.toggle("is-on", now - beats[Math.max(0, k)] < 0.12);
+    const st = Math.floor(6842 + (t - t0) * 1.9);
+    if (st !== steps || frame === 0) {
+      steps = st;
+      $("steps").textContent = st.toLocaleString("en").replace(",", " ");
+      drawArc(st / 10000);
+    }
+    const clk = 14 * 3600 + 7 * 60 + 18 + (t - t0);
+    $("clock").textContent = `${Math.floor(clk / 3600)}:${String(Math.floor(clk / 60) % 60).padStart(2, "0")}`;
+  });
+</script>
+</body>
+</html>

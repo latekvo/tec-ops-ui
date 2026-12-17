@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Template</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: flex; padding: 8px; box-sizing: border-box; }
+  /* design-specific CSS goes here: tokens only (var(--ink) etc.), never literal colors */
+</style>
+</head>
+<body class="iu">
+  <article class="iu-panel">
+    <header class="iu-head">Template</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Time</span><span class="iu-num"><span id="n">0</span><span class="unit">s</span></span></div>
+    </div>
+    <div class="iu-viz is-fill" style="--h: 80px"><canvas id="plot"></canvas></div>
+    <dl class="iu-tblock"><div><dt>Size</dt><dd>1440 × 900</dd></div><div><dt>Loop</dt><dd>6 s</dd></div><div><dt>Id</dt><dd>TP-00</dd></div></dl>
+  </article>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const rnd = viz.seeded(1);
+  const series = Array.from({ length: 200 }, (_, i) => Math.sin(i / 9) * .8 + rnd() * .2);
+  iuLoop((frame, t) => {
+    document.getElementById("n").textContent = frame;
+    viz.linePlot(document.getElementById("plot"), [series], { fill: true, playhead: (t / 6) % 1 });
+  });
+</script>
+</body>
+</html>

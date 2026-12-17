@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Widget M · Weather</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 364px; height: 170px; overflow: hidden; }
+  body { position: relative; display: flex; }
+  .iu-panel { gap: 8px; padding-bottom: 9px; }
+  .wx { flex: 1; min-height: 0; display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; }
+  .now { display: flex; flex-direction: column; gap: 3px; padding-right: 12px; border-right: 1px solid var(--line); }
+  .now .iu-num { margin-bottom: 1px; }
+  .cond { text-transform: uppercase; color: var(--hi); }
+  .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: auto; text-transform: uppercase; line-height: 12px; }
+  .kv > :nth-child(odd) { color: var(--dim); }
+  .kv > :nth-child(even) { text-align: right; color: var(--ink); white-space: nowrap; }
+  .kv small { font-size: inherit; color: var(--dim); }
+  .kv .iu-unit { margin-left: 3px; }
+  .plot { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .plot > #cur { position: absolute; inset: 0; }
+</style>
+</head>
+<body class="iu">
+  <article class="iu-panel">
+    <header class="iu-head">Warszawa weather</header>
+    <div class="wx">
+      <div class="now">
+        <span class="iu-label iu-dim">Now · <span id="clk">14:07</span></span>
+        <span class="iu-num">3<span class="lo" id="tl">.4</span><span class="unit">&deg;C</span></span>
+        <span class="cond">Drizzle <span class="iu-dim">· Ovc</span></span>
+        <div class="kv">
+          <span>Feels</span><span>-1.2<small>&deg;</small></span>
+          <span>Wind</span><span>W <span id="wind">18</span><small>/</small><span id="gust">31</span><span class="iu-unit">kmh</span></span>
+          <span>Pres</span><span>1009<span class="iu-unit">hPa</span></span>
+          <span>Stn</span><span>EPWA</span>
+        </div>
+      </div>
+      <div class="iu-section" style="min-height: 0">
+        <div class="iu-section-head"><span>12 h · &deg;C/mm</span><span id="readout">17:00 1.8&deg; 0.9</span></div>
+        <div class="plot">
+          <div class="iu-viz is-fill" style="--h: 40px"><canvas id="temp"></canvas></div>
+          <div class="iu-viz" style="--h: 20px; margin-top: 2px"><canvas id="rain"></canvas></div>
+          <div class="iu-viz" style="--h: 12px"><canvas id="axis"></canvas></div>
+          <canvas id="cur"></canvas>
+        </div>
+      </div>
+    </div>
+  </article>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id), pad = (n) => String(n).padStart(2, "0");
+  // hourly 14:00 .. 02:00: drizzle easing off in the evening, sleet showers after midnight as it drops below zero
+  const TEMP = [3.4, 3.6, 3.1, 2.4, 1.8, 1.5, 1.2, 0.9, 0.6, 0.4, 0.1, -0.3, -0.6];
+  const RAIN = [0.4, 0.6, 0.8, 1.1, 0.9, 0.5, 0.2, 0.1, 0, 0, 0.1, 0.3, 0.5]; // mm/h, hour starting at index
+  const H0 = 14, N = TEMP.length - 1, rnd = viz.seeded(3);
+
+  function drawStatic() {
+    viz.linePlot($("temp"), [TEMP], {
+      min: -1.5, max: 4.5, fill: true, yTicks: [4, 2, 0], format: (v) => (v > 0 ? "+" : "") + v + "°",
+      refLines: [{ value: 0 }],
+    });
+    viz.bars($("rain"), RAIN.slice(0, N).map((v) => v / 1.2), { accentIndex: 0, gap: 2 }); // current hour in accent
+    const g = viz.setup($("axis")), { w, h, p } = g;
+    for (let i = 0; i <= N; i++) {
+      const x = viz.snap(g, (i / N) * w), lab = i % 3 === 0;
+      viz.line(g, x, 0, x, lab ? 3 : 2, lab ? p.dim : p.faint);
+      if (lab) viz.text(g, pad((H0 + i) % 24), Math.min(w, Math.max(0, x)), h, p.dim, i === 0 ? "left" : i === N ? "right" : "center", "bottom");
+    }
+  }
+
+  let t0 = null;
+  iuLoop((frame, t) => {
+    if (t0 === null) t0 = t;
+    const el = Math.max(0, t - t0); // rAF stamps can precede the first synchronous call
+    if (frame % 90 === 0) drawStatic();
+    // scan cursor sweeps the 12 h every 9 s, the readout follows it
+    const u = (el / 9) % 1, i = u * N;
+    const g = viz.setup($("cur"));
+    viz.playhead(g, u * g.w);
+    const tv = TEMP[Math.floor(i)] + (TEMP[Math.ceil(i)] - TEMP[Math.floor(i)]) * (i % 1);
+    $("readout").textContent = `${pad((H0 + Math.floor(i)) % 24)}:${pad(Math.floor((i % 1) * 60))}  ${tv.toFixed(1)}°  ${RAIN[Math.min(N - 1, Math.floor(i))].toFixed(1)} mm`;
+    if (frame % 15 === 0) { // gusty: wind and gust readouts wander each half second
+      $("wind").textContent = 16 + Math.round(rnd() * 5);
+      $("gust").textContent = 28 + Math.round(rnd() * 6);
+      const clk = 14 * 3600 + 7 * 60 + 18 + el;
+      $("clk").textContent = `${Math.floor(clk / 3600)}:${pad(Math.floor(clk / 60) % 60)}`;
+    }
+  });
+</script>
+</body>
+</html>

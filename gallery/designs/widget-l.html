@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Widget L · Today</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 364px; height: 382px; overflow: hidden; }
+  body { position: relative; display: flex; }
+  .iu-metrics .iu-num { font-size: 26px; }
+  /* schedule rows: time | title | where | duration or remaining */
+  .sched { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content 34px; gap: 1px 10px; text-transform: uppercase; line-height: 12px; }
+  .sched > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sched > :nth-child(4n + 1) { color: var(--dim); }
+  .sched > :nth-child(4n + 3), .sched > :nth-child(4n) { color: var(--dim); }
+  .sched > :nth-child(4n) { text-align: right; }
+  .sched > .past { color: var(--faint) !important; }
+  .sched > .now { color: var(--accent) !important; }
+  .sched > .now-hi { color: var(--hi) !important; }
+  .iu-meters > .v { min-width: 24px; }
+</style>
+</head>
+<body class="iu">
+  <article class="iu-panel">
+    <header class="iu-head">Today</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Now</span><span class="iu-num"><span id="hm">14:07</span><span class="lo" id="sec">:18</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Next in</span><span class="iu-num"><span id="nm">52</span><span class="lo" id="ns">:42</span><span class="unit">min</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Free</span><span class="iu-num"><span id="free">2.2</span><span class="lo">/5.9</span><span class="unit">h</span></span></div>
+    </div>
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Timeline · 08-20</span><span>Mtg 3.0 · Focus 3.0 h</span></div>
+      <div class="iu-viz" style="--h: 38px"><canvas id="strip"></canvas></div>
+    </div>
+    <div class="sched" id="sched"></div>
+    <div class="iu-row">
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Agents</span><span id="ag">2 run · 1 wait</span></div>
+        <div class="iu-meters" id="agents"></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Battery</span><span>Laptop chg</span></div>
+        <div class="iu-meters" id="batt"></div>
+      </div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Date</dt><dd>Thu 17 Dec</dd></div><div><dt>Week</dt><dd>51</dd></div></dl>
+  </article>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id), pad = (n) => String(n).padStart(2, "0");
+  const START = 14 * 3600 + 7 * 60 + 18, H0 = 8, H1 = 20;
+  const EV = [ // start h, end h, kind (m meeting, f focus, p personal), title, where
+    [8.5, 9, "m", "Standup", "Meet"], [9.5, 11, "f", "Focus block", "Perf traces"], [11.5, 12.25, "m", "1:1 Marek", "Rm 2A"],
+    [12.5, 13.25, "p", "Lunch", "Canteen"], [13.5, 14.5, "m", "Design review", "Rm 4B"], [15, 15.75, "m", "Release triage", "Rm 4B"],
+    [16, 17.5, "f", "Code review", "Queue 7"], [18, 19, "p", "Climbing", "Blok"],
+  ];
+  const hm = (h) => `${pad(Math.floor(h))}:${pad(Math.round((h % 1) * 60))}`;
+  $("sched").innerHTML = EV.map(([a, b, , t, w]) => `<span>${hm(a)}</span><span>${t}</span><span>${w}</span><span>${Math.round((b - a) * 60)}m</span>`).join("");
+  const cells = [...$("sched").children];
+
+  function drawStrip(nowH) {
+    const g = viz.setup($("strip")), { ctx, w, h, p } = g, X = (hr) => ((hr - H0) / (H1 - H0)) * (w - 1) + 0.5, base = h - 12.5;
+    for (let hr = H0; hr <= H1; hr++) {
+      const x = viz.snap(g, X(hr));
+      viz.line(g, x, base, x, base + (hr % 2 ? 2 : 4), hr % 2 ? p.faint : p.dim);
+    }
+    viz.line(g, 0, viz.snap(g, base), w, viz.snap(g, base), p.faint);
+    for (const [a, b, kind] of EV) {
+      // meetings full height, focus half height, personal an outline; stipple density = state
+      const x0 = Math.round(X(a)) + 1, x1 = Math.round(X(b)) - 1, top = base - (kind === "f" ? 9 : 18), cur = nowH >= a && nowH < b, past = nowH >= b;
+      const col = cur ? p.accent : past ? p.faint : p.ink;
+      if (kind === "p") { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, top + 0.5, x1 - x0, base - top - 2); continue; }
+      ctx.fillStyle = col;
+      for (let y = Math.floor(top); y < base - 1; y++) for (let x = x0; x <= x1; x++) {
+        if (cur || (past ? (x % 2 === 0 && y % 2 === 0) : (x + y) % 2 === 0)) ctx.fillRect(x, y, 1, 1);
+      }
+    }
+    viz.playhead(g, X(nowH)); // white: playheads never take the accent
+    for (let hr = H0; hr <= H1; hr += 2) // hour labels last, on a backing chip so the playhead passes behind them
+      viz.text(g, pad(hr), X(hr), h, p.dim, hr === H0 ? "left" : hr === H1 ? "right" : "center", "bottom", true);
+  }
+
+  const AGENTS = [["A1 build ios", 0.62, "run", 0.011], ["A2 review 412", 0.35, "run", 0.007], ["A3 e2e android", 0.48, "wait", 0], ["A4 docs sync", 1, "done", 0]];
+  const BATT = [["Phone", 0.82, 0], ["Watch", 0.64, 0], ["Buds", 0.31, 0], ["Laptop", 0.71, 0.004]];
+  $("agents").innerHTML = AGENTS.map(([n]) => `<span>${n}</span><span class="v"></span><span class="iu-meter"></span>`).join("");
+  $("batt").innerHTML = BATT.map(([n]) => `<span>${n}</span><span class="v"></span><span class="iu-meter"></span>`).join("");
+  function meters(el, rows, fmt) {
+    const kids = el.children;
+    rows.forEach((r, i) => { kids[i * 3 + 1].textContent = fmt(r); kids[i * 3 + 2].style.setProperty("--v", Math.min(1, r[1])); });
+  }
+
+  let t0 = null, lastS = -1;
+  iuLoop((frame, t) => {
+    if (t0 === null) t0 = t;
+    const el = Math.max(0, t - t0), s = Math.floor(START + el);
+    if (s === lastS) return;
+    lastS = s;
+    const nowH = s / 3600;
+    $("hm").textContent = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}`; $("sec").textContent = ":" + pad(s % 60);
+    const nx = EV.find((e) => e[0] > nowH), left = Math.round(nx[0] * 3600 - s);
+    $("nm").textContent = Math.floor(left / 60); $("ns").textContent = ":" + pad(left % 60);
+    const booked = EV.reduce((acc, [a, b]) => acc + Math.max(0, b - Math.max(a, nowH)), 0);
+    $("free").textContent = (H1 - nowH - booked).toFixed(1);
+    EV.forEach(([a, b], i) => {
+      const cur = nowH >= a && nowH < b, past = nowH >= b, row = cells.slice(i * 4, i * 4 + 4);
+      row.forEach((c, j) => { c.className = past ? "past" : cur ? (j < 2 ? "now" : "now-hi") : ""; });
+      if (cur) { const r = Math.round(b * 3600 - s); row[3].textContent = `${Math.floor(r / 60)}:${pad(r % 60)}`; }
+    });
+    drawStrip(nowH);
+    AGENTS.forEach((a) => { if (a[2] === "run") a[1] = Math.min(0.99, a[1] + a[3] * (0.5 + Math.random())); });
+    meters($("agents"), AGENTS, (a) => (a[2] === "run" ? Math.round(a[1] * 100) + "%" : a[2]));
+    BATT.forEach((b) => { b[1] = Math.min(1, b[1] + b[2]); });
+    meters($("batt"), BATT, (b) => Math.round(b[1] * 100) + (b[2] ? "+" : ""));
+  });
+</script>
+</body>
+</html>

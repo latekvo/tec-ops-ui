@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Market terminal · FGBL H7</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: grid; grid-template-columns: minmax(0, 1fr) 296px 330px; grid-template-rows: 14px minmax(0, 1fr); gap: 6px; padding: 8px; box-sizing: border-box; }
+  .iu { --hatch-bid: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 2px);
+        --hatch-ask: repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 3px); }
+  .col { display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; }
+  .col > .iu-panel { min-height: 0; }
+  .iu-panel.is-auto { flex: none; }
+  .grow { flex: 1 1 0; min-height: 0; }
+
+  /* venue strip */
+  .strip { grid-column: 1 / -1; display: flex; align-items: center; gap: 22px; text-transform: uppercase; color: var(--dim); white-space: nowrap; }
+  .strip b { font-weight: 400; color: var(--ink); }
+  .strip .clock { margin-left: auto; color: var(--hi); }
+
+  /* price ladder: bid bar | bid lots | price | ask lots | ask bar */
+  .lad { display: grid; grid-template-columns: minmax(0, 1fr) 38px 54px 38px minmax(0, 1fr); grid-auto-rows: 14px; row-gap: 1px; text-transform: uppercase; }
+  .lad > span { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
+  .lad > .h { color: var(--dim); font-size: var(--fs-micro); }
+  .lad > .bb, .lad > .ab { --v: 0; background-repeat: no-repeat; background-size: calc(var(--v) * 100%) 8px; }
+  .lad > .bb { background-image: var(--hatch-bid); background-position: right center; }
+  .lad > .ab { background-image: var(--hatch-ask); background-position: left center; justify-content: flex-end; }
+  .lad > .bs { justify-content: flex-end; padding-right: 6px; color: var(--ink); }
+  .lad > .as { padding-left: 6px; color: var(--dim); }
+  .lad > .px { justify-content: center; background: var(--raise); color: var(--dim); }
+  .lad > .px.b { color: var(--ink); }
+  .lad > .best { color: var(--hi) !important; }
+  .lad > .px.sel { color: var(--accent) !important; }
+  .lad .my { font-size: var(--fs-micro); line-height: 1; padding: 1px 3px; border: 1px solid var(--line-hi); color: var(--ink); background: var(--bg); }
+  .lad .my.sel { border-color: var(--accent); color: var(--accent); }
+  .lad > .mid { grid-column: 1 / -1; justify-content: space-between; padding: 0 2px; color: var(--dim); border-top: 1px solid var(--line-hi); border-bottom: 1px solid var(--line-hi); }
+  .lad > .mid b { font-weight: 400; color: var(--hi); }
+
+  /* time & sales */
+  .tape, .tape-h { display: grid; grid-template-columns: 84px 44px 30px minmax(0, 1fr) 10px; column-gap: 8px; text-transform: uppercase; }
+  .tape { grid-auto-rows: 14px; align-content: start; overflow: hidden; }
+  .tape > span { white-space: nowrap; overflow: hidden; }
+  .tape-h { color: var(--dim); font-size: var(--fs-micro); padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  .tape .t { color: var(--dim); }
+  .tape .r, .tape-h .r { text-align: right; }
+  .tape .buy { color: var(--ink); }
+  .tape .sell { color: var(--dim); }
+  .tape .big { color: var(--hi); }
+  .tape .bar { --v: 0; background: var(--hatch-bid) left center / calc(var(--v) * 100%) 6px no-repeat; }
+  .tape .bar.sell { background-image: var(--hatch-ask); }
+  .tape .last { color: var(--accent) !important; }
+
+  /* positions */
+  .pos { display: grid; grid-template-columns: 58px minmax(0, 1fr) 40px 30px 62px 50px 46px 64px 120px 56px; grid-auto-rows: 15px; align-items: center; column-gap: 9px; text-transform: uppercase; }
+  .pos > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pos > .h { color: var(--dim); font-size: var(--fs-micro); align-self: end; padding-bottom: 2px; }
+  .pos > .n { text-align: right; }
+  .pos > .d { color: var(--dim); }
+  .pos > .tot { color: var(--hi); border-top: 1px solid var(--line); align-self: stretch; display: flex; align-items: center; justify-content: flex-end; }
+  .pos > .tot.l { justify-content: flex-start; }
+  .plb { position: relative; height: 7px; overflow: visible !important; }
+  .plb::before { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--faint); }
+  .plb > i { position: absolute; top: 0; bottom: 0; }
+  .plb > i.up { left: 50%; background: var(--hatch-bid); }
+  .plb > i.dn { right: 50%; background: var(--hatch-ask); }
+
+  /* ticket: sides are told apart by weight, never by colour */
+  .seg-ink > .is-on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+</style>
+</head>
+<body class="iu">
+  <div class="strip">
+    <span><b>XEUR</b> · T7 gw 3 · conn</span>
+    <span>Desk <b>rates 04</b></span>
+    <span><b>FGBL H7</b> · Euro-Bund · Mar 27 · tick 0.01 = 10 EUR</span>
+    <span>Settle <b>131.60</b></span>
+    <span>Lat <b id="sLat">0.41</b> ms</span>
+    <span>MDI <b id="sMsg">18 402</b>/s</span>
+    <span class="clock" id="sClock">14:32:07.412 CET</span>
+  </div>
+
+  <!-- column 1: price + positions -->
+  <div class="col">
+    <article class="iu-panel">
+      <header class="iu-head">Price</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Last</span><span class="iu-num" id="mLast">131<span class="lo">.42</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Net chg · settle</span><span class="iu-num" id="mChg">-0.18</span></div>
+        <div class="iu-metric"><span class="iu-label">Volume · day</span><span class="iu-num" id="mVol">412</span></div>
+        <div class="iu-metric"><span class="iu-label">VWAP</span><span class="iu-num" id="mVwap">131</span></div>
+        <div class="iu-metric"><span class="iu-label">Day range</span><span class="iu-num" id="mRange">47</span></div>
+      </div>
+      <div class="iu-section grow">
+        <div class="iu-section-head"><span>Candles · volume profile · <span id="mVa">VA</span></span>
+          <nav class="iu-ttabs" style="border: 0"><button class="is-on">1m</button><button>5m</button><button>15m</button><button>1h</button><button>1d</button></nav></div>
+        <div class="iu-viz is-fill"><canvas id="cvProfile"></canvas><canvas id="cvCandles"></canvas></div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Contract</dt><dd>FGBL H7</dd></div><div><dt>Interval</dt><dd>1 min</dd></div><div><dt>Session</dt><dd id="fSessT">06:32/14:00 h</dd></div><div><dt>Sheet</dt><dd>1/5</dd></div><div><dt>Id</dt><dd>PX-01</dd></div></dl>
+    </article>
+
+    <article class="iu-panel is-auto">
+      <header class="iu-head">Positions</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Net liq</span><span class="iu-num is-sm" id="pLiq">2.418</span></div>
+        <div class="iu-metric"><span class="iu-label">Day P&amp;L</span><span class="iu-num is-sm" id="pDay">+4 180</span></div>
+        <div class="iu-metric"><span class="iu-label">Open P&amp;L</span><span class="iu-num is-sm" id="pOpen">-640</span></div>
+        <div class="iu-metric"><span class="iu-label">Net DV01</span><span class="iu-num is-sm" id="pDv">+4 040</span></div>
+        <div class="iu-metric"><span class="iu-label">Margin · IM</span><span class="iu-num is-sm" id="pIm">38<span class="lo">%</span></span></div>
+      </div>
+      <div class="pos" id="pos"></div>
+      <dl class="iu-tblock"><div><dt>Book</dt><dd>Rates</dd></div><div><dt>Initial margin</dt><dd id="fImT">1.21M/3.20M EUR</dd></div><div><dt>Sheet</dt><dd>2/5</dd></div><div><dt>Id</dt><dd>PF-04</dd></div></dl>
+    </article>
+  </div>
+
+  <!-- column 2: book -->
+  <div class="col">
+    <article class="iu-panel">
+      <header class="iu-head">Order book</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Spread</span><span class="iu-num is-sm">1<span class="unit">tick</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Imbalance</span><span class="iu-num is-sm" id="bImb">+.38</span></div>
+        <div class="iu-metric"><span class="iu-label">Mid</span><span class="iu-num is-sm" id="bMid">131.415</span></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Ladder · lots</span><span id="bDepth">B 4 820 · A 3 960</span></div>
+        <div class="lad" id="lad"></div>
+      </div>
+      <div class="iu-section grow">
+        <div class="iu-section-head"><span>Depth · cumulative</span><span>±14 ticks</span></div>
+        <div class="iu-viz is-fill"><canvas id="cvDepth"></canvas></div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Feed</dt><dd>MBP 14</dd></div><div><dt>Update seq</dt><dd id="fUpdT">88 412 907</dd></div><div><dt>Sheet</dt><dd>3/5</dd></div><div><dt>Id</dt><dd>OB-07</dd></div></dl>
+    </article>
+  </div>
+
+  <!-- column 3: tape + ticket -->
+  <div class="col">
+    <article class="iu-panel">
+      <header class="iu-head">Time &amp; sales</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Prints</span><span class="iu-num" id="tRate">6.2<span class="unit">/s</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Avg size</span><span class="iu-num" id="tAvg">9.4</span></div>
+        <div class="iu-metric"><span class="iu-label">Aggr buy</span><span class="iu-num" id="tAgg">54<span class="lo">%</span></span></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Prints · 60 s</span><span id="tPeak">peak 19/s</span></div>
+        <div class="iu-viz" style="--h: 36px"><canvas id="cvPrints"></canvas></div>
+      </div>
+      <div class="iu-section grow">
+        <div class="tape-h"><span>Time</span><span>Price</span><span class="r">Lots</span><span></span><span>Ag</span></div>
+        <div class="tape grow" id="tape"></div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Contract</dt><dd>FGBL H7</dd></div><div><dt>Time zone</dt><dd>CET</dd></div><div><dt>Sheet</dt><dd>4/5</dd></div><div><dt>Id</dt><dd>TS-01</dd></div></dl>
+    </article>
+
+    <article class="iu-panel is-auto">
+      <header class="iu-head">Order ticket</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Filled</span><span class="iu-num is-sm" id="oFill">12<span class="lo">/40</span></span></div>
+        <div class="iu-metric"><span class="iu-label">Limit</span><span class="iu-num is-sm" id="oLim">131.38</span></div>
+        <div class="iu-metric"><span class="iu-label">Queue ahead</span><span class="iu-num is-sm" id="oAhead">212<span class="unit">lots</span></span></div>
+      </div>
+      <div class="iu-row">
+        <div class="iu-section" style="flex: 2"><div class="iu-section-head"><span>Side</span></div>
+          <div class="iu-seg seg-ink"><button class="is-on">Buy</button><button>Sell</button></div></div>
+        <div class="iu-section" style="flex: 4"><div class="iu-section-head"><span>Type</span><span>Limit</span></div>
+          <div class="iu-seg seg-ink"><button class="is-on">Lmt</button><button>Mkt</button><button>Stp</button><button>Ice</button></div></div>
+      </div>
+      <div class="iu-section-head"><span>Time in force</span>
+        <nav class="iu-ttabs" style="border: 0"><button class="is-on">Day</button><button>GTC</button><button>GTD</button><button>IOC</button><button>FOK</button></nav></div>
+      <div class="iu-params" style="--cols: 2">
+        <div class="iu-param" style="--v: .33"><span class="k">Qty</span><span class="v">40<small>lots</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" id="oLimP" style="--v: .44"><span class="k">Limit</span><span class="v">131.38</span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .25"><span class="k">Display</span><span class="v">10<small>lots</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .6"><span class="k">Take profit</span><span class="v">+12<small>tk</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .4"><span class="k">Stop loss</span><span class="v">-8<small>tk</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .2"><span class="k">Max slip</span><span class="v">2<small>tk</small></span><span class="iu-track"></span></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Pre-trade risk</span><span>Desk limits</span></div>
+        <div class="iu-meters" id="oRisk"></div>
+      </div>
+      <div class="iu-buttons" style="--cols: 3"><button class="iu-btn is-inverse">Modify</button><button class="iu-btn">Cancel</button><button class="iu-btn">Cxl all</button></div>
+      <dl class="iu-tblock"><div><dt>Action</dt><dd>Modify</dd></div><div><dt>Filled</dt><dd id="fFillT">12/40 lots</dd></div><div><dt>Sheet</dt><dd>5/5</dd></div><div><dt>Id</dt><dd>ORD-4417</dd></div></dl>
+    </article>
+  </div>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const R = viz.seeded(11);
+const pad2 = (n) => String(n).padStart(2, "0");
+const pr = (t) => (t / 100).toFixed(2);
+const grp = (n) => String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const sg = (n) => (n > 0 ? "+" : n < 0 ? "-" : "");
+const clk = (ms) => { const s = Math.floor(ms / 1000); return `${pad2(Math.floor(s / 3600) % 24)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`; };
+const clkMs = (ms) => `${clk(ms)}.${String(Math.floor(ms % 1000)).padStart(3, "0")}`;
+const rgbOf = (() => { const c = document.createElement("canvas").getContext("2d");
+  return (col) => { c.fillStyle = "#000"; c.fillStyle = col; const s = c.fillStyle;
+    return s[0] === "#" ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number); }; })();
+
+// ---------- market state (prices in integer ticks of 0.01) ----------
+let simMs = (14 * 3600 + 32 * 60 + 7) * 1000 + 412;
+const SETTLE = 13160, NC = 92, candles = [];
+{
+  let c = 13166;
+  for (let i = 0; i < NC - 1; i++) {
+    const target = 13164 - 22 * (i / NC) + 6 * Math.sin(i / 8) + 3 * Math.sin(i / 2.7);
+    const o = c; let h = o, l = o;
+    const steps = 7 + Math.floor(R() * 10);
+    for (let s = 0; s < steps; s++) { c += R() < 0.5 + 0.14 * Math.sign(target - c) ? 1 : -1; h = Math.max(h, c); l = Math.min(l, c); }
+    candles.push({ o, h, l, c, v: Math.round(700 + R() * 1500 + (h - l) * 240 + (R() < 0.07 ? 2600 : 0)), m: 14 * 60 + 32 - (NC - 1) + i });
+  }
+  candles.push({ o: c, h: c, l: c, c, v: 140, m: 14 * 60 + 32 });
+}
+const last0 = candles[NC - 1].c;
+let B = last0 - 1, last = last0, prevTrade = last0;
+let dayVol = 318000, dayPV = 13152 * 318000, dayHi = 13171, dayLo = 13124;
+for (const c of candles) { dayVol += c.v; dayPV += c.v * (c.h + c.l + c.c) / 3; dayHi = Math.max(dayHi, c.h); dayLo = Math.min(dayLo, c.l); }
+
+const bids = new Map(), asks = new Map();
+const lvl = (d) => Math.round(40 + d * 20 + R() * 230 + (R() < 0.1 ? 380 : 0));
+function refill() {
+  for (let d = 0; d < 20; d++) {
+    if (!bids.has(B - d)) bids.set(B - d, lvl(d));
+    if (!asks.has(B + 1 + d)) asks.set(B + 1 + d, lvl(d));
+  }
+  for (const k of bids.keys()) if (k > B || k < B - 30) bids.delete(k);
+  for (const k of asks.keys()) if (k <= B || k > B + 31) asks.delete(k);
+}
+refill();
+
+// my working orders; the selected one is ORD-4417
+const SEL = { px: B - 3, qty: 40, filled: 12, ahead: 212 };
+const MINE = new Map([[SEL.px, { q: 28, sel: true }], [B - 7, { q: 20 }], [B + 12, { q: 40, ask: true }]]);
+const anchor = SEL.px + 5; // where the flow mean-reverts to
+
+const tape = [];
+let aggB = 0.54, avgSz = 9.8;
+const prints = Array.from({ length: 60 }, () => 3 + Math.floor(R() * 9));
+let curSec = Math.floor(simMs / 1000);
+
+function rollSec() {
+  const sec = Math.floor(simMs / 1000);
+  while (curSec < sec) { curSec++; prints.shift(); prints.push(0); }
+}
+function trade(buy, size) {
+  rollSec();
+  const p = buy ? B + 1 : B;
+  if (buy) {
+    const left = asks.get(B + 1) - size;
+    if (left > 0) asks.set(B + 1, left); else { asks.delete(B + 1); B += 1; bids.set(B, 10 + Math.floor(R() * 60)); }
+  } else {
+    const left = bids.get(B) - size;
+    if (left > 0) bids.set(B, left); else { bids.delete(B); B -= 1; asks.set(B + 1, 10 + Math.floor(R() * 60)); }
+  }
+  refill();
+  if (!buy && p === SEL.px) { if (SEL.ahead > 0) SEL.ahead = Math.max(0, SEL.ahead - size); else SEL.filled = Math.min(SEL.qty, SEL.filled + size); }
+  prevTrade = last; last = p;
+  const c = candles[NC - 1];
+  c.c = p; c.h = Math.max(c.h, p); c.l = Math.min(c.l, p); c.v += size;
+  dayVol += size; dayPV += size * p; dayHi = Math.max(dayHi, p); dayLo = Math.min(dayLo, p);
+  tape.unshift({ ms: simMs, p, s: size, buy });
+  if (tape.length > 80) tape.pop();
+  aggB = aggB * 0.985 + (buy ? 0.015 : 0); avgSz = avgSz * 0.97 + size * 0.03;
+  prints[59]++;
+}
+const tradeSize = () => (R() < 0.93 ? 1 + Math.floor(R() ** 2 * 22) : 25 + Math.floor(R() ** 2 * 160));
+const pBuy = () => 0.5 + 0.16 * Math.max(-1, Math.min(1, (anchor + 2.5 * Math.sin(simMs / 23000) - B) / 3));
+
+// warm-up history for the tape, then rewind the clock to "now"
+{
+  const keep = simMs; simMs -= 9000; curSec = Math.floor(simMs / 1000);
+  for (let next = simMs + 60 + R() * 220; next < keep; next += 60 + R() * 220) { simMs = next; trade(R() < pBuy(), tradeSize()); }
+  simMs = keep;
+}
+
+// positions: FGBL marks live, the rest drift with it
+const POS = [
+  { code: "FGBL H7", name: "Euro-Bund", qty: 40, avg: last0 / 100 - 0.058, tick: 0.01, tv: 10, dv: 111, live: true },
+  { code: "FGBM H7", name: "Euro-Bobl", qty: -25, avg: 117.86, last: 117.81, tick: 0.01, tv: 10, dv: 52 },
+  { code: "FGBS H7", name: "Euro-Schatz", qty: 60, avg: 106.915, last: 106.905, tick: 0.005, tv: 5, dv: 20 },
+  { code: "FGBX H7", name: "Euro-Buxl", qty: -8, avg: 118.24, last: 118.56, tick: 0.02, tv: 20, dv: 225 },
+  { code: "FOAT H7", name: "Euro-OAT", qty: 15, avg: 124.18, last: 124.11, tick: 0.01, tv: 10, dv: 98 },
+];
+const REALIZED = 4820, IM_LIMIT = 3.2e6;
+
+// ---------- chart ----------
+let yLo = 0, yHi = 0;
+function yRange() {
+  let lo = Infinity, hi = -Infinity;
+  for (const c of candles) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
+  lo = Math.min(lo, SEL.px) - 4; hi = Math.max(hi, SETTLE) + 3;
+  if (lo !== yLo || hi !== yHi) { yLo = lo; yHi = hi; return true; }
+  return false;
+}
+const geom = (w, h) => { const ax = 50, top = 8, volH = 64, gap = 10, timeH = 14, ph = h - top - gap - volH - timeH; return { ax, pw: w - ax, top, ph, vy: top + ph + gap, volH }; };
+
+function drawProfile() {
+  const g = viz.setup($("cvProfile")), { w, h, p, dpr } = g, G = geom(w, h);
+  const vol = new Map(); let total = 0;
+  for (const c of candles) { const n = c.h - c.l + 1; for (let t = c.l; t <= c.h; t++) vol.set(t, (vol.get(t) || 0) + c.v / n); total += c.v; }
+  let poc = 0, mx = 0;
+  for (const [t, v] of vol) if (v > mx) { mx = v; poc = t; }
+  const va = new Set([poc]); let acc = vol.get(poc), up = poc + 1, dn = poc - 1;
+  while (acc < 0.7 * total && (up <= yHi || dn >= yLo)) {
+    const vu = vol.get(up) || 0, vd = vol.get(dn) || 0;
+    if (vu >= vd) { acc += vu; va.add(up++); } else { acc += vd; va.add(dn--); }
+  }
+  $("mVa").textContent = `VA ${pr(dn + 1)}-${pr(up - 1)} · POC ${pr(poc)}`;
+  const ink = rgbOf(p.ink), dim = rgbOf(p.dim), rowH = G.ph / (yHi - yLo), maxW = G.pw * 0.2;
+  viz.raster(g, (d) => {
+    for (let y = 0; y < g.H; y += g.cell) {
+      const yy = y / dpr; if (yy < G.top - rowH / 2 || yy > G.top + G.ph + rowH / 2) continue;
+      const t = Math.round(yHi - ((yy - G.top) / G.ph) * (yHi - yLo)), v = vol.get(t);
+      if (!v) continue;
+      const yc = G.top + (1 - (t - yLo) / (yHi - yLo)) * G.ph;
+      if (yy - yc > rowH / 2 - 1 || yc - yy > rowH / 2) continue;
+      const bw = (v / mx) * maxW * dpr, dens = t === poc ? 0.5 : va.has(t) ? 0.26 : 0.12, col = t === poc ? ink : dim;
+      for (let x = 0; x < bw; x += g.cell) if (dens > viz.bayer(g, x, y)) viz.put(d, g, x, y, col, 255);
+    }
+  });
+}
+
+function drawCandles() {
+  const g = viz.setup($("cvCandles")), { ctx, w, h, p, dpr } = g, G = geom(w, h);
+  const Y = (t) => G.top + (1 - (t - yLo) / (yHi - yLo)) * G.ph;
+  const pitch = G.pw / NC, bw = Math.max(2, Math.round(pitch * 0.62 * dpr) / dpr);
+  const step = yHi - yLo > 60 ? 10 : 5, tags = [Y(SEL.px), Y(last)];
+  for (let t = Math.ceil(yLo / step) * step; t <= yHi; t += step) {
+    const y = viz.snap(g, Y(t)); viz.line(g, 0, y, G.pw, y, p.line);
+    if (tags.every((ty) => Math.abs(ty - y) > 12)) viz.text(g, pr(t), w - 2, y, p.dim, "right");
+  }
+  // time grid
+  candles.forEach((c, i) => {
+    if (c.m % 15) return;
+    const x = viz.snap(g, (i + 0.5) * pitch);
+    viz.line(g, x, G.top, x, G.vy + G.volH, p.line);
+    viz.line(g, x, G.vy + G.volH, x, G.vy + G.volH + 3, p.dim);
+    viz.text(g, `${pad2(Math.floor(c.m / 60))}:${pad2(c.m % 60)}`, x, h - 1, p.dim, "center", "bottom");
+  });
+  // settlement + vwap
+  const ys = viz.snap(g, Y(SETTLE));
+  viz.line(g, 0, ys, G.pw, ys, p.dim, true);
+  viz.text(g, `Settle ${pr(SETTLE)}`, G.pw - 4, ys - 2, p.dim, "right", "bottom", true);
+  let cv = dayVol, cpv = dayPV;
+  const vw = [];
+  for (let i = NC - 1; i >= 0; i--) { vw[i] = cpv / cv; const c = candles[i]; cv -= c.v; cpv -= c.v * (c.h + c.l + c.c) / 3; }
+  ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.setLineDash([3, 2]); ctx.beginPath();
+  vw.forEach((v, i) => ctx.lineTo((i + 0.5) * pitch, Y(v))); ctx.stroke(); ctx.setLineDash([]);
+  viz.text(g, `VWAP ${pr(vw[NC - 1])}`, G.pw - 4, Y(vw[NC - 1]) + 8, p.dim, "right", "middle", true);
+  // candles: rising hollow in ink, falling solid in dim
+  const vmax = Math.max(...candles.map((c) => c.v));
+  candles.forEach((c, i) => {
+    const up = c.c >= c.o, cx = viz.snap(g, (i + 0.5) * pitch), col = up ? p.ink : p.dim;
+    viz.line(g, cx, Y(c.h), cx, Y(c.l), col);
+    const bx = Math.round((cx - bw / 2) * dpr) / dpr, y0 = Y(Math.max(c.o, c.c)), y1 = Math.max(y0 + 1, Y(Math.min(c.o, c.c)));
+    if (up) { ctx.fillStyle = p.bg; ctx.fillRect(bx, y0, bw, y1 - y0); ctx.strokeStyle = col; ctx.lineWidth = g.hair; ctx.strokeRect(bx + g.hair / 2, y0 + g.hair / 2, bw - g.hair, y1 - y0 - g.hair); }
+    else { ctx.fillStyle = col; ctx.fillRect(bx, y0, bw, y1 - y0); }
+    const vh = Math.max(g.hair, Math.round((c.v / vmax) * G.volH * dpr) / dpr);
+    ctx.fillStyle = p.faint; ctx.fillRect(bx, G.vy + G.volH - vh, bw, vh);
+    ctx.fillStyle = col; ctx.fillRect(bx, G.vy + G.volH - vh, bw, g.hair);
+  });
+  viz.line(g, 0, viz.snap(g, G.vy + G.volH), G.pw, viz.snap(g, G.vy + G.volH), p.faint);
+  viz.text(g, `${(vmax / 1000).toFixed(1)}k`, w - 2, G.vy + 4, p.dim, "right");
+  viz.text(g, "lots/min", w - 2, G.vy + 14, p.dim, "right");
+  // selected working order: the accent
+  const yo = viz.snap(g, Y(SEL.px));
+  viz.line(g, 0, yo, G.pw, yo, p.accent, true);
+  viz.text(g, `Buy ${SEL.qty - SEL.filled} lmt ${pr(SEL.px)} · ORD-4417`, 4, yo - 7, p.accent, "left", "middle", true);
+  ctx.strokeStyle = p.accent; ctx.lineWidth = g.hair; ctx.fillStyle = p.bg;
+  ctx.fillRect(G.pw + 2, yo - 6, G.ax - 2, 12); ctx.strokeRect(G.pw + 2 + g.hair / 2, yo - 6 + g.hair / 2, G.ax - 2 - g.hair, 12 - g.hair);
+  viz.text(g, pr(SEL.px), w - 4, yo, p.accent, "right");
+  // last price
+  const yl = viz.snap(g, Y(last)), lx = (NC - 0.5) * pitch;
+  viz.line(g, lx, yl, G.pw, yl, p.ink, true);
+  ctx.fillStyle = p.ink; ctx.fillRect(G.pw + 2, yl - 6, G.ax - 2, 12);
+  viz.text(g, pr(last), w - 4, yl, p.bg, "right");
+}
+
+// ---------- depth ----------
+function drawDepth() {
+  const g = viz.setup($("cvDepth")), { ctx, w, h, p, dpr } = g, L = 14;
+  const cb = [], ca = []; let sb = 0, sa = 0;
+  for (let d = 0; d < L; d++) { sb += bids.get(B - d) || 0; sa += asks.get(B + 1 + d) || 0; cb.push(sb); ca.push(sa); }
+  const x0 = B - L + 0.5, x1 = B + L + 0.5, top = 12, bot = h - 14, mx = Math.max(sb, sa) * 1.08;
+  const X = (q) => ((q - x0) / (x1 - x0)) * w, Y = (c) => bot - (c / mx) * (bot - top);
+  const depthAt = (q) => (q < B + 0.5 ? [cb[Math.min(L - 1, Math.round(B - q))], true] : [ca[Math.min(L - 1, Math.floor(q - B - 0.5))], false]);
+  for (const k of [1000, 2000, 3000, 4000, 5000, 6000]) {
+    if (k > mx) break;
+    const y = viz.snap(g, Y(k)); viz.line(g, 22, y, w, y, p.line); viz.text(g, `${k / 1000}k`, 0, y, p.dim);
+  }
+  const ink = rgbOf(p.ink), dim = rgbOf(p.dim);
+  viz.raster(g, (d) => {
+    for (let x = 0; x < g.W; x += g.cell) {
+      const [c, bid] = depthAt(x0 + (x / g.W) * (x1 - x0)), yt = Y(c) * dpr, yb = bot * dpr;
+      for (let y = Math.ceil(yt / g.cell) * g.cell; y < yb; y += g.cell) {
+        const dens = (bid ? 0.28 : 0.14) + (bid ? 0.3 : 0.16) * (1 - (y - yt) / (yb - yt + 1));
+        if (dens > viz.bayer(g, x, y)) viz.put(d, g, x, y, bid ? ink : dim, 255);
+      }
+    }
+  });
+  for (const [cum, bid] of [[cb, true], [ca, false]]) {
+    ctx.strokeStyle = bid ? p.ink : p.dim; ctx.lineWidth = 1; ctx.beginPath();
+    for (let d = 0; d < L; d++) {
+      const lo = bid ? B - d + 0.5 : B + 0.5 + d, hi = bid ? B - d - 0.5 : B + 1.5 + d;
+      ctx.lineTo(X(lo), Y(cum[d])); ctx.lineTo(X(hi), Y(cum[d]));
+    }
+    ctx.stroke();
+  }
+  const xm = viz.snap(g, X(B + 0.5));
+  viz.line(g, xm, 0, xm, bot, p.faint, true);
+  viz.line(g, 0, viz.snap(g, bot), w, viz.snap(g, bot), p.faint);
+  for (const q of [B - 10, B - 5, B + 6, B + 11]) { const x = X(q); viz.line(g, viz.snap(g, x), bot, viz.snap(g, x), bot + 3, p.dim); viz.text(g, pr(q), x, h - 1, p.dim, "center", "bottom"); }
+  viz.text(g, "Bids", 26, top, p.ink, "left");
+  viz.text(g, "Asks", w - 2, top, p.dim, "right");
+  viz.text(g, `Mid ${((B + 0.5) / 100).toFixed(3)}`, xm, top, p.ink, "center", "middle", true);
+}
+
+// ---------- DOM renderers ----------
+function renderLadder() {
+  const L = 14, out = ['<span class="h">Bid</span><span class="h"></span><span class="h" style="justify-content:center">Price</span><span class="h"></span><span class="h" style="justify-content:flex-end">Ask</span>'];
+  const chip = (m) => `<span class="my${m.sel ? " sel" : ""}">${m.sel ? "▸" : ""}${m.q}</span>`;
+  for (let d = L - 1; d >= 0; d--) {
+    const k = B + 1 + d, s = asks.get(k) || 0, m = MINE.get(k), best = d === 0 ? " best" : "";
+    out.push(`<span></span><span></span><span class="px${best}">${pr(k)}</span><span class="as${best}">${s}</span><span class="ab" style="--v:${Math.min(1, s / 820).toFixed(3)}">${m ? chip(m) : ""}</span>`);
+  }
+  const arrow = last > prevTrade ? "▲" : last < prevTrade ? "▼" : "=";
+  out.push(`<span class="mid"><span>Sprd 1 tk</span><span>Last <b>${pr(last)}</b> ${arrow} ${tape[0].s}</span></span>`);
+  for (let d = 0; d < L; d++) {
+    const k = B - d, s = bids.get(k) || 0, m = MINE.get(k), best = d === 0 ? " best" : "", sel = m?.sel ? " sel" : "";
+    out.push(`<span class="bb" style="--v:${Math.min(1, s / 820).toFixed(3)}">${m ? chip(m) : ""}</span><span class="bs${best}">${s}</span><span class="px b${best}${sel}">${pr(k)}</span><span></span><span></span>`);
+  }
+  $("lad").innerHTML = out.join("");
+  let tb = 0, ta = 0;
+  for (let d = 0; d < 10; d++) { tb += bids.get(B - d) || 0; ta += asks.get(B + 1 + d) || 0; }
+  const imb = (tb - ta) / (tb + ta);
+  $("bImb").innerHTML = `${sg(imb)}<span class="lo">.</span>${String(Math.round(Math.abs(imb) * 100)).padStart(2, "0")}`;
+  $("bMid").innerHTML = `${Math.floor((B + 0.5) / 100)}<span class="lo">.${String(Math.round(((B + 0.5) % 100) * 10)).padStart(3, "0")}</span>`;
+  $("bDepth").textContent = `10 lvl · B ${grp(tb)} · A ${grp(ta)}`;
+}
+
+let tapeRows = 0;
+function renderTape() {
+  tapeRows = Math.max(1, Math.floor($("tape").clientHeight / 14));
+  const out = [];
+  for (let i = 0; i < Math.min(tapeRows, tape.length); i++) {
+    const t = tape[i], side = t.buy ? "buy" : "sell", hot = i === 0 ? " last" : "", big = t.s >= 40 ? " big" : "";
+    out.push(`<span class="t${hot}">${clkMs(t.ms)}</span><span class="${side}${big}${hot}">${pr(t.p)}</span><span class="r ${side}${big}${hot}">${t.s}</span><span class="bar ${side}" style="--v:${Math.min(1, t.s / 120).toFixed(3)}"></span><span class="${side}${hot}">${t.buy ? "B" : "S"}</span>`);
+  }
+  $("tape").innerHTML = out.join("");
+}
+
+function renderPositions() {
+  const head = ["Contract", "Name", "Side", "Qty", "Avg", "Last", "Ticks", "Open EUR", "P&amp;L", "DV01"]
+    .map((s, i) => `<span class="h${[3, 4, 5, 6, 7, 9].includes(i) ? " n" : ""}">${s}</span>`).join("");
+  let open = 0, dv = 0;
+  const rows = POS.map((q) => {
+    const lp = q.live ? last / 100 : q.last, ticks = ((lp - q.avg) / q.tick) * Math.sign(q.qty), pnl = ticks * q.tv * Math.abs(q.qty), v = Math.max(-1, Math.min(1, pnl / 3000));
+    open += pnl; dv += q.qty * q.dv;
+    const dec = q.tick < 0.01 ? 3 : 2;
+    return `<span>${q.code}</span><span class="d">${q.name}</span><span class="${q.qty > 0 ? "" : "d"}">${q.qty > 0 ? "Long" : "Short"}</span><span class="n">${Math.abs(q.qty)}</span>` +
+      `<span class="n d">${q.avg.toFixed(3)}</span><span class="n">${lp.toFixed(dec)}</span><span class="n">${sg(ticks)}${Math.abs(ticks).toFixed(1)}</span><span class="n${pnl >= 0 ? "" : " d"}">${sg(pnl)}${grp(pnl)}</span>` +
+      `<span class="plb"><i class="${pnl >= 0 ? "up" : "dn"}" style="width:${(Math.abs(v) * 50).toFixed(1)}%"></i></span><span class="n d">${sg(q.qty)}${grp(q.qty * q.dv)}</span>`;
+  }).join("");
+  const tot = `<span class="tot l">Total</span><span class="tot l iu-dim">5 lines</span><span class="tot"></span><span class="tot">148</span><span class="tot"></span><span class="tot"></span><span class="tot"></span><span class="tot">${sg(open)}${grp(open)}</span><span class="tot"></span><span class="tot">${sg(dv)}${grp(dv)}</span>`;
+  $("pos").innerHTML = head + rows + tot;
+  const day = REALIZED + open, im = 1.188e6 + (SEL.qty - SEL.filled) * 2950 * 0.3;
+  $("pLiq").innerHTML = `2<span class="lo">.${String(Math.round((2.4186e6 + open) / 1000) % 1000).padStart(3, "0")}</span><span class="unit">M EUR</span>`;
+  $("pDay").innerHTML = `${sg(day)}${grp(day)}<span class="unit">EUR</span>`;
+  $("pOpen").innerHTML = `${sg(open)}${grp(open)}<span class="unit">EUR</span>`;
+  $("pDv").innerHTML = `${sg(dv)}${grp(dv)}<span class="unit">EUR/bp</span>`;
+  $("pIm").innerHTML = `${Math.round((im / IM_LIMIT) * 100)}<span class="lo">%</span>`;
+  $("fImT").textContent = `${(im / 1e6).toFixed(2)}M/3.20M EUR`;
+}
+
+function renderTicket() {
+  $("oFill").innerHTML = `${SEL.filled}<span class="lo">/${SEL.qty}</span>`;
+  $("oLim").innerHTML = `${Math.floor(SEL.px / 100)}<span class="lo">.${pad2(SEL.px % 100)}</span>`;
+  $("oLimP").querySelector(".v").textContent = pr(SEL.px);
+  $("oAhead").innerHTML = `${SEL.ahead}<span class="unit">lots</span>`;
+  const rem = SEL.qty - SEL.filled, notional = SEL.qty * SEL.px * 10;
+  const rows = [["Notional", `${(notional / 1e6).toFixed(2)}M`, notional / 8e6], ["Margin", `+${grp(rem * 2950 / 1000)}k`, (rem * 2950) / 2e5],
+    ["Max loss", `${(SEL.qty * 8 * 10 / 1000).toFixed(1)}k`, (SEL.qty * 80) / 1e4], ["Pos limit", `${40 + rem}/120`, (40 + rem) / 120],
+    ["Dist · mkt", `${B - SEL.px} tk`, (B - SEL.px) / 12]];
+  $("oRisk").innerHTML = rows.map(([k, v, f]) => `<span>${k}</span><span class="v">${v}</span><span class="iu-meter" style="--v:${Math.min(1, f).toFixed(3)}"></span>`).join("");
+  $("fFillT").textContent = `${SEL.filled}/${SEL.qty} lots`;
+}
+
+function renderMetrics() {
+  $("mLast").innerHTML = `${Math.floor(last / 100)}<span class="lo">.${pad2(last % 100)}</span>`;
+  const chg = last - SETTLE;
+  $("mChg").innerHTML = `${sg(chg)}${(Math.abs(chg) / 100).toFixed(2)}<span class="unit">pts ${sg(chg)}${((Math.abs(chg) / SETTLE) * 100).toFixed(2)}%</span>`;
+  const k = dayVol / 1000;
+  $("mVol").innerHTML = `${Math.floor(k)}<span class="lo">.${Math.floor((k % 1) * 10)}k</span><span class="unit">lots</span>`;
+  const vw = dayPV / dayVol;
+  $("mVwap").innerHTML = `${Math.floor(vw / 100)}<span class="lo">.${String(Math.round((vw % 100) * 10)).padStart(3, "0")}</span>`;
+  $("mRange").innerHTML = `${dayHi - dayLo}<span class="unit">tk ${pr(dayLo)}-${pr(dayHi)}</span>`;
+  const rate = prints.slice(-10).reduce((a, b) => a + b, 0) / 10;
+  $("tRate").innerHTML = `${rate.toFixed(1)}<span class="unit">/s</span>`;
+  $("tAvg").innerHTML = `${avgSz.toFixed(1)}<span class="unit">lots</span>`;
+  $("tAgg").innerHTML = `${Math.round(aggB * 100)}<span class="lo">%</span>`;
+  $("sClock").textContent = `${clkMs(simMs)} CET`;
+  $("fSessT").textContent = `${clk(simMs - 8 * 3600000).slice(0, 5)}/14:00 h`;
+}
+
+// ---------- loop ----------
+let lastNow = null, seq = 88412907;
+const resized = (id) => { const c = $(id), k = c.clientWidth + "x" + c.clientHeight; if (c.dataset.k === k) return false; c.dataset.k = k; return true; };
+renderLadder(); renderTape(); renderPositions(); renderTicket(); renderMetrics(); yRange();
+iuLoop((frame, t) => {
+  const dt = lastNow == null ? 0 : Math.min(250, (t - lastNow) * 1000);
+  lastNow = t; simMs += dt;
+
+  const burst = Math.sin(simMs / 6100) > 0.55 ? 0.2 : 0;
+  for (let k = (0.17 + burst) * (dt / 33 || 1); k > 0; k--) if (R() < k) { const n = R() < 0.18 ? 2 + Math.floor(R() * 3) : 1; for (let i = 0; i < n; i++) trade(R() < pBuy(), tradeSize()); }
+  // resting size mean-reverts to a depth profile: thin at the touch, thicker further out
+  for (let d = 0; d < 16; d++) for (const [m, k] of [[bids, B - d], [asks, B + 1 + d]]) if (R() < 1 - 0.9 ** (dt * 0.03)) { const s = m.get(k); m.set(k, Math.max(4, Math.round(s + (150 + d * 20 - s) * 0.04 + (R() - 0.5) * 36))); }
+  if (bids.has(SEL.px)) bids.set(SEL.px, Math.max(bids.get(SEL.px), SEL.ahead + SEL.qty - SEL.filled + 24));
+  for (let k = 0.05 * dt * 0.03; k > 0; k--) if (R() < k) SEL.ahead = SEL.ahead > 40 ? SEL.ahead - 1 - Math.floor(R() * 6) : 236;
+  seq += Math.round((1 + Math.floor(R() * 4)) * dt * 0.03);
+
+  rollSec();
+  const min = Math.floor(simMs / 60000), lc = candles[NC - 1];
+  if (min > lc.m) { candles.shift(); candles.push({ o: last, h: last, l: last, c: last, v: 0, m: min }); }
+  if (iuEvery(4 / 3)) for (const q of POS) if (!q.live && R() < 0.3) q.last = +(q.last + q.tick * (last >= prevTrade ? 1 : -1) * (R() < 0.7 ? 1 : -1)).toFixed(3);
+
+  // DOM first, so every canvas below measures its final box
+  const traded = tape[0].ms !== renderTape.lastMs;
+  if (traded || iuEvery(0.1)) renderLadder();
+  if (traded) { renderTape.lastMs = tape[0].ms; renderTape(); }
+  if (iuEvery(1 / 3)) { renderPositions(); renderTicket(); $("sLat").textContent = (0.36 + R() * 0.12).toFixed(2); $("sMsg").textContent = grp(17000 + R() * 3000); }
+  renderMetrics();
+  if (yRange() | resized("cvProfile") || iuEvery(1)) drawProfile();
+  drawCandles();
+  if (resized("cvDepth") || iuEvery(0.2)) drawDepth();
+  if (iuEvery(0.1)) viz.bars($("cvPrints"), prints.map((v) => v / 20));
+  $("fUpdT").textContent = grp(seq);
+  $("tPeak").textContent = `peak ${Math.max(...prints)}/s`;
+});
+</script>
+</body>
+</html>

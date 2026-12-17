@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seismic · Network</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1194px; height: 834px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 636px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+  .iu-panel { min-height: 0; }
+  .col > .iu-panel { flex: none; }
+  .col > .iu-panel.grow { flex: 1 1 0; }
+  .grow { flex: 1 1 0; min-height: 0; }
+  .iu-num.word { font-size: var(--fs-num-sm); margin-top: 8px; text-transform: uppercase; }
+  .ev { display: grid; grid-template-columns: 58px 26px 34px minmax(0, 1fr) 12px 38px; gap: 2px 8px; text-transform: uppercase; line-height: 1.25; }
+  .ev > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  .ev > .h { color: var(--dim); font-size: var(--fs-micro); }
+  .ev > .d, .ev > .r { color: var(--dim); }
+  .ev > .r { text-align: right; }
+  .ev > .is-new { color: var(--accent); }
+  .ev > .hi { color: var(--hi); }
+  .ticks { position: relative; height: 10px; font-size: var(--fs-micro); color: var(--dim); margin-top: -2px; }
+  .ticks > span { position: absolute; transform: translateX(-50%); }
+  .iu-matrix { line-height: 12px; }
+</style>
+</head>
+<body class="iu">
+
+  <article class="iu-panel">
+    <header class="iu-head">Waveforms</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Latest ML</span><span class="iu-num" id="m-ml">2<span class="lo">.9</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Depth</span><span class="iu-num" id="m-z">8<span class="lo">.4</span><span class="unit">km</span></span></div>
+      <div class="iu-metric"><span class="iu-label">RMS resid</span><span class="iu-num" id="m-rms">.18<span class="unit">s</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Gap</span><span class="iu-num" id="m-gap">84<span class="unit">deg</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Array state</span><span class="iu-num word" id="m-state">Listen</span></div>
+    </div>
+    <div class="iu-section grow">
+      <div class="iu-section-head"><span id="rec-head">Record · 60 s · BP 1-20 Hz</span><span id="clock">18:42:03 UTC</span></div>
+      <div class="iu-viz is-fill"><canvas id="tr"></canvas></div>
+    </div>
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Station health</span><span id="health-meta">6/6 online · 1 late</span></div>
+      <div class="iu-matrix" style="--cols: 6" id="health"></div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Array</dt><dd>XQ · 6 sta</dd></div><div><dt>Channel</dt><dd>HHZ live</dd></div><div><dt>Rate</dt><dd>40 SPS</dd></div><div><dt>Sheet</dt><dd>1/3</dd></div><div><dt>Id</dt><dd>SEIS-06</dd></div></dl>
+  </article>
+
+  <div class="col">
+    <article class="iu-panel" style="height: 452px">
+      <header class="iu-head">Epicenters</header>
+      <div class="iu-section grow">
+        <div class="iu-section-head"><span>Plan view · ▲ station · ○ ML</span><span id="map-meta">P 6.1 · S 3.55 km/s</span></div>
+        <div class="iu-viz is-fill"><canvas id="map-bg"></canvas><canvas id="map"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Section A–A′ · along strike</span><span>depth 0-20 km</span></div>
+        <div class="iu-viz" style="--h: 58px"><canvas id="xs"></canvas></div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Window</dt><dd>7 d</dd></div><div><dt>Extent</dt><dd>200 × 110 km</dd></div><div><dt>Sheet</dt><dd>2/3</dd></div><div><dt>Id</dt><dd>LOC-02</dd></div></dl>
+    </article>
+
+    <article class="iu-panel grow">
+      <header class="iu-head">Catalog</header>
+      <div class="iu-row">
+        <div class="iu-section" style="flex: 0 0 176px">
+          <div class="iu-section-head"><span>Mag-freq</span><span id="gr-meta">b .98</span></div>
+          <div class="iu-viz" style="--h: 118px"><canvas id="gr"></canvas><canvas id="gr-ov"></canvas></div>
+          <div class="ticks"><span style="left: 5.9%">1.0</span><span style="left: 35.3%">2.0</span><span style="left: 64.7%">3.0</span><span style="left: 94.1%">4.0</span></div>
+          <div class="iu-log" id="gr-stats" style="margin-top: 8px"></div>
+        </div>
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Events</span><span id="ev-meta">142 · 7 d</span></div>
+          <div class="ev" id="ev"></div>
+        </div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Source</dt><dd>Auto + reviewed</dd></div><div><dt>Window</dt><dd>7 d</dd></div><div><dt>Sheet</dt><dd>3/3</dd></div><div><dt>Id</dt><dd>CAT-7D</dd></div></dl>
+    </article>
+  </div>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const tok = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+function hash(a, b) { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+
+// ---------------- network ----------------
+const STA = [
+  { c: "PILT", x: 122, y: 40, lat: .9, snr: 31 }, { c: "MOLN", x: 90, y: 96, lat: 1.2, snr: 28 },
+  { c: "ORDA", x: 62, y: 26, lat: 1.1, snr: 34 }, { c: "KESH", x: 150, y: 86, lat: 1.4, snr: 22 },
+  { c: "TAVR", x: 34, y: 74, lat: .8, snr: 29 }, { c: "SUNE", x: 182, y: 50, lat: 4.2, snr: 19, late: true },
+];
+const VP = 6.1, VS = 3.55, SPS = 40, WIN = 60, MAPW = 200, MAPH = 110;
+const FA = [22, 96], FB = [184, 16]; // main fault trace endpoints, km (x east, y north)
+const FL = Math.hypot(FB[0] - FA[0], FB[1] - FA[1]), FU = [(FB[0] - FA[0]) / FL, (FB[1] - FA[1]) / FL], FN = [-FU[1], FU[0]];
+const BASE = 18 * 3600 + 42 * 60; // UTC seconds of day at t = 0
+const clock = (s) => { s = ((Math.floor(s) % 86400) + 86400) % 86400; return [s / 3600, (s / 60) % 60, s % 60].map((v) => String(Math.floor(v)).padStart(2, "0")).join(":"); };
+const near = (x, y) => { // "11 km SW PILT"
+  let b = STA[0], bd = 1e9; for (const s of STA) { const d = Math.hypot(x - s.x, y - s.y); if (d < bd) { bd = d; b = s; } }
+  const a = (Math.atan2(x - b.x, y - b.y) * 180 / Math.PI + 360) % 360, dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  return `${Math.max(1, Math.round(bd))} km ${dirs[Math.round(a / 45) % 8]} ${b.c}`;
+};
+
+// live events: one every 42 s; k = 0 happened 14 s before load
+function makeEvent(k) {
+  let e;
+  if (k === 0) e = { x: 101, y: 58, z: 8.4, M: 2.9 };
+  else if (k === -1) e = { x: 66, y: 76, z: 5.6, M: 2.3 };
+  else {
+    const r = viz.seeded(1000 + (k + 50) * 7919);
+    const u = [.34, .58, .78][Math.floor(r() * 3)] + (r() - .5) * .1, off = (r() - .5) * 12;
+    e = { x: FA[0] + FU[0] * FL * u + FN[0] * off, y: FA[1] + FU[1] * FL * u + FN[1] * off, z: 3 + r() * 11, M: Math.min(3.7, 2.0 - Math.log10(r() + .002) * .65) };
+  }
+  e.k = k; e.t0 = -14 + 42 * k;
+  e.arr = STA.map((s, i) => { const R = Math.hypot(Math.hypot(e.x - s.x, e.y - s.y), e.z); return { R, tp: e.t0 + R / VP + (hash(k + 9, i) - .5) * .2, ts: e.t0 + R / VS + (hash(k + 19, i) - .5) * .4 }; });
+  const tps = e.arr.map((a) => a.tp).sort((a, b) => a - b);
+  e.td = tps[3] + 1.4; // 4-station association
+  e.rms = .08 + hash(k, 3) * .2;
+  const az = STA.map((s) => Math.atan2(s.x - e.x, s.y - e.y)).sort((a, b) => a - b);
+  let gap = 0; az.forEach((a, i) => { gap = Math.max(gap, ((i ? a - az[i - 1] : a + 2 * Math.PI - az[az.length - 1]) * 180 / Math.PI)); });
+  e.gap = gap; e.loc = near(e.x, e.y); e.q = e.rms < .16 && gap < 150 ? "A" : "B";
+  return e;
+}
+const evCache = new Map();
+const ev = (k) => { if (!evCache.has(k)) evCache.set(k, makeEvent(k)); return evCache.get(k); };
+
+// reviewed catalog: 7 days, Gutenberg-Richter b = 1, completeness ~1.3
+const CAT = [];
+{
+  const r = viz.seeded(77);
+  while (CAT.length < 140) {
+    const M = .8 - Math.log10(r() + 1e-4);
+    if (M > 3.8 || (M < 1.3 && r() > (M - .8) / .5)) continue;
+    const cl = r(), u = cl < .45 ? .58 + (r() - .5) * .08 : cl < .7 ? .34 + (r() - .5) * .1 : r(), off = (r() - .5) * (cl < .7 ? 6 : 16);
+    const age = cl < .45 ? 86400 * (.2 + r() * 1.6) : 86400 * (r() * 7);
+    CAT.push({ x: FA[0] + FU[0] * FL * u + FN[0] * off, y: FA[1] + FU[1] * FL * u + FN[1] * off, z: 2 + r() * 14 * (1 - r() * .4), M, t0: -80 - age });
+  }
+  CAT.sort((a, b) => b.t0 - a.t0);
+  for (const e of CAT) { e.loc = near(e.x, e.y); e.q = hash(e.t0 | 0, 5) < .7 ? "A" : "B"; e.np = 6 + Math.floor(hash(e.t0 | 0, 6) * 7); }
+}
+
+// ---------------- waveforms ----------------
+function sample(si, i, evs) {
+  const t = i / SPS;
+  let v = .07 * Math.sin(t * 1.13 + si * 1.7) + .04 * Math.sin(t * 1.95 + si);
+  v += (hash(i, si + 1) - .5) * .17 + (hash(i >> 2, si + 40) - .5) * .1;
+  for (const e of evs) {
+    const a = e.arr[si], A = Math.pow(10, e.M - 1.5) / Math.pow(a.R / 10, 1.35);
+    const dp = t - a.tp;
+    if (dp > 0 && dp < 70) {
+      const env = (1 - Math.exp(-dp * 14)) * Math.exp(-dp / .8) + .16 * Math.exp(-dp / 5);
+      v += .32 * A * env * ((hash(i, si + 99 + e.k) - .5) * 1.4 + .6 * Math.sin(dp * 44));
+    }
+    const ds = t - a.ts;
+    if (ds > 0 && ds < 80) {
+      const env = (1 - Math.exp(-ds * 7)) * Math.exp(-ds / (.9 + .6 * e.M)) + .22 * Math.exp(-ds / (3 + 2.6 * e.M));
+      v += A * env * ((hash(i, si + 77 + e.k) - .5) * 1.1 + .7 * Math.sin(ds * 19 + si));
+    }
+  }
+  return Math.tanh(v * .55);
+}
+
+const GUT = 82, AX = 16;
+function drawTraces(t, evs, latest) {
+  const g = viz.setup($("tr")), { ctx, w, h, p, dpr } = g, tw = w - GUT, rows = STA.length, rh = (h - AX) / rows;
+  const t1 = t, t0 = t - WIN, X = (s) => GUT + (s - t0) / WIN * tw, hi = tok("--hi");
+  ctx.font = `8px ${p.mono}`;
+  // time grid
+  for (let s = Math.ceil(t0 / 5) * 5; s <= t1; s += 5) {
+    const x = viz.snap(g, X(s)), major = (((s % 10) + 10) % 10) === 0;
+    viz.line(g, x, 0, x, h - AX, major ? p.line : p.line, !major);
+    if (major) { viz.line(g, x, h - AX, x, h - AX + 4, p.dim); viz.text(g, clock(BASE + s), x, h - 4, p.dim, x > w - 30 ? "right" : "center"); }
+  }
+  for (let r = 0; r <= rows; r++) viz.line(g, 0, viz.snap(g, r * rh), w, viz.snap(g, r * rh), p.line);
+  viz.line(g, viz.snap(g, GUT), 0, viz.snap(g, GUT), h - AX, p.faint);
+  // traces as per-device-column min/max
+  const cols = Math.floor(tw * dpr), spc = WIN * SPS / cols, i0 = Math.floor(t0 * SPS);
+  STA.forEach((s, si) => {
+    const mid = si * rh + rh / 2, amp = rh / 2 - 3;
+    let last = null;
+    ctx.fillStyle = p.ink;
+    const rel = evs.filter((e) => e.arr[si].tp - 1 < t1 && e.arr[si].ts + 90 > t0);
+    for (let c = 0; c < cols; c++) {
+      const a = i0 + Math.floor(c * spc), b = i0 + Math.floor((c + 1) * spc);
+      let mn = 1, mx = -1;
+      for (let i = a; i <= b; i++) { if (i / SPS > t1) break; const v = sample(si, i, rel); if (v < mn) mn = v; if (v > mx) mx = v; }
+      if (mx < mn) break;
+      if (last != null) { mn = Math.min(mn, last); mx = Math.max(mx, last); }
+      last = (mn + mx) / 2;
+      const y0 = mid - mx * amp, y1 = mid - mn * amp;
+      ctx.fillRect(GUT + c / dpr, y0, 1 / dpr, Math.max(1 / dpr, y1 - y0));
+    }
+    // picks
+    for (const e of evs) {
+      const a = e.arr[si];
+      for (const [ph, tt, lag] of [["P", a.tp, .4], ["S", a.ts, .9]]) {
+        if (t < tt + lag || tt < t0) continue;
+        const x = viz.snap(g, X(tt)), col = ph === "P" ? hi : p.dim;
+        viz.line(g, x, si * rh + 11, x, (si + 1) * rh - 3, col, ph === "S");
+        viz.text(g, ph, x + 2, si * rh + 7, col, "left");
+      }
+    }
+    // gutter labels
+    const L = latest ? Math.hypot(latest.x - s.x, latest.y - s.y) : 0;
+    viz.text(g, s.c, 2, si * rh + 10, hi, "left");
+    viz.text(g, "XQ HHZ", 2, si * rh + 21, p.dim, "left");
+    viz.text(g, `Δ ${Math.round(L)} km`, 2, si * rh + 32, p.dim, "left");
+    const pg = latest ? Math.pow(10, latest.M - 1.5) / Math.pow(latest.arr[si].R / 10, 1.35) * .02 : 0;
+    viz.text(g, `PGV ${pg.toFixed(3)} mm/s`, 2, (si + 1) * rh - 8, p.dim, "left");
+  });
+  viz.text(g, "UTC", 2, h - 4, p.dim, "left");
+}
+
+// ---------------- map ----------------
+function mapGeom(g) {
+  const s = Math.min(g.w / MAPW, g.h / MAPH), ox = (g.w - MAPW * s) / 2, oy = (g.h - MAPH * s) / 2;
+  return { s, X: (x) => ox + x * s, Y: (y) => oy + (MAPH - y) * s, ox, oy };
+}
+const nz = (x, y, s) => {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi * 7 + s, yi), b = hash(xi * 7 + 7 + s, yi), c = hash(xi * 7 + s, yi + 1), d = hash(xi * 7 + 7 + s, yi + 1);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+};
+const elev = (x, y) => nz(x / 38, y / 38, 3) * .55 + nz(x / 16, y / 16, 11) * .3 + nz(x / 7, y / 7, 23) * .15 + (x - 60) / 600 - Math.max(0, 40 - y) * .004;
+function drawMapBg() {
+  const g = viz.setup($("map-bg")), { ctx, p, dpr } = g, G = mapGeom(g);
+  const ink = rgbOf(p.ink), faint = rgbOf(p.faint), dim = rgbOf(p.dim);
+  viz.raster(g, (d) => {
+    for (let py = 0; py < g.H; py += g.cell) for (let px = 0; px < g.W; px += g.cell) {
+      const x = (px / dpr - G.ox) / G.s, y = MAPH - (py / dpr - G.oy) / G.s;
+      if (x < 0 || x > MAPW || y < 0 || y > MAPH) continue;
+      const e = elev(x, y), t = viz.bayer(g, px, py);
+      if (e < .4) { if (e > .393) viz.put(d, g, px, py, dim, 255); else if ((py / g.cell) % 4 === 0 && t < .35) viz.put(d, g, px, py, faint, 255); continue; }
+      const fr = (e * 16) % 1;
+      if (fr < .07) { viz.put(d, g, px, py, faint, 255); continue; }
+      const sh = (elev(x + 1.2, y + 1.2) - e) * 7; // hillshade from NE
+      const v = clamp(.03 + (e - .4) * .3 + sh, 0, .32);
+      if (v > t) viz.put(d, g, px, py, dim, 150);
+    }
+  });
+  // fault traces
+  ctx.lineWidth = 1; ctx.strokeStyle = p.dim; ctx.beginPath();
+  for (let u = 0; u <= 1.0001; u += .02) { const w = Math.sin(u * 17) * 1.6 + Math.sin(u * 41) * .7; ctx.lineTo(G.X(FA[0] + FU[0] * FL * u + FN[0] * w), G.Y(FA[1] + FU[1] * FL * u + FN[1] * w)); }
+  ctx.stroke();
+  ctx.setLineDash([3, 3]); ctx.lineWidth = g.hair; ctx.beginPath();
+  for (let u = .45; u <= .95; u += .02) { const off = 9 + (u - .45) * 22; ctx.lineTo(G.X(FA[0] + FU[0] * FL * u + FN[0] * off), G.Y(FA[1] + FU[1] * FL * u + FN[1] * off)); }
+  ctx.stroke(); ctx.setLineDash([]);
+  // section line A-A'
+  const ax = G.X(FA[0] - FN[0] * 16), ay = G.Y(FA[1] - FN[1] * 16), bx = G.X(FB[0] - FN[0] * 16), by = G.Y(FB[1] - FN[1] * 16);
+  viz.line(g, ax, ay, bx, by, p.faint, true);
+  ctx.font = `8px ${p.mono}`;
+  viz.text(g, "A", ax - 2, ay, p.ink, "right", "middle", true); viz.text(g, "A′", bx + 3, by, p.ink, "left", "middle", true);
+  // frame, scale, north
+  ctx.strokeStyle = p.faint; ctx.lineWidth = g.hair; ctx.strokeRect(viz.snap(g, G.X(0)), viz.snap(g, G.Y(MAPH)), MAPW * G.s, MAPH * G.s);
+  const sx = G.X(6), sy = G.Y(5);
+  viz.line(g, sx, viz.snap(g, sy), sx + 50 * G.s, viz.snap(g, sy), p.ink);
+  for (const k of [0, 25, 50]) viz.line(g, viz.snap(g, sx + k * G.s), sy - 3, viz.snap(g, sx + k * G.s), sy, p.ink);
+  viz.text(g, "50 km", sx + 50 * G.s + 4, sy - 1, p.ink, "left", "middle", true);
+  viz.text(g, "N ↑", G.X(MAPW) - 4, G.Y(MAPH) + 8, p.ink, "right", "middle", true);
+  for (const [lab, x] of [["118.4E", 20], ["118.9E", 100], ["119.4E", 180]]) viz.text(g, lab, G.X(x), G.Y(MAPH) + 8, p.dim, "center", "middle", true);
+  for (const [lab, y] of [["37.2N", 30], ["37.6N", 80]]) viz.text(g, lab, G.X(0) + 3, G.Y(y), p.dim, "left", "middle", true);
+}
+let probe;
+function rgbOf(c) { probe ||= document.createElement("canvas").getContext("2d"); probe.fillStyle = "#000"; probe.fillStyle = c; const s = probe.fillStyle; return s[0] === "#" ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number); }
+
+function drawMap(t, live, latest) {
+  const g = viz.setup($("map")), { ctx, p } = g, G = mapGeom(g), hi = tok("--hi");
+  ctx.lineWidth = g.hair;
+  const R = (M) => 1.2 + (M - .8) * 1.9;
+  for (const e of CAT) { ctx.strokeStyle = e.t0 > t - 86400 ? p.ink : p.dim; ctx.globalAlpha = e.t0 > t - 86400 ? 1 : .8; ctx.beginPath(); ctx.arc(G.X(e.x), G.Y(e.y), R(e.M), 0, 7); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  for (const e of live) if (e !== latest) { ctx.strokeStyle = hi; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(G.X(e.x), G.Y(e.y), R(e.M), 0, 7); ctx.stroke(); }
+  // stations
+  ctx.font = `8px ${p.mono}`;
+  for (const s of STA) {
+    const x = G.X(s.x), y = G.Y(s.y);
+    ctx.beginPath(); ctx.moveTo(x, y - 5); ctx.lineTo(x + 4.5, y + 3); ctx.lineTo(x - 4.5, y + 3); ctx.closePath();
+    if (s.late) { ctx.fillStyle = p.bg; ctx.fill(); ctx.strokeStyle = hi; ctx.lineWidth = 1; ctx.stroke(); } else { ctx.fillStyle = hi; ctx.fill(); }
+    viz.text(g, s.c, x + 7, y, s.late ? p.dim : p.ink, "left", "middle", true);
+  }
+  if (!latest) return;
+  // wavefronts of the newest event
+  const x = G.X(latest.x), y = G.Y(latest.y), dt = t - latest.t0;
+  ctx.save(); ctx.beginPath(); ctx.rect(G.X(0), G.Y(MAPH), MAPW * G.s, MAPH * G.s); ctx.clip();
+  const rp = Math.sqrt(Math.max(0, (dt * VP) ** 2 - latest.z ** 2)), rs = Math.sqrt(Math.max(0, (dt * VS) ** 2 - latest.z ** 2));
+  if (rp > 0 && rp < 260) { ctx.strokeStyle = hi; ctx.lineWidth = .75; ctx.beginPath(); ctx.arc(x, y, rp * G.s, 0, 7); ctx.stroke(); }
+  if (rs > 0 && rs < 260) { ctx.strokeStyle = p.dim; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); ctx.arc(x, y, rs * G.s, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  ctx.restore();
+  ctx.fillStyle = p.accent; ctx.strokeStyle = p.accent; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(x, y, R(latest.M), 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 2, 0, 7); ctx.fill();
+  viz.text(g, `ML ${latest.M.toFixed(1)} · ${latest.z.toFixed(1)} km`, x + R(latest.M) + 5, y - 9, p.accent, "left", "middle", true);
+}
+
+function drawSection(t, live, latest) {
+  const g = viz.setup($("xs")), { ctx, p, w, h } = g, L = 16, X = (u) => L + u / FL * (w - L - 4), Y = (z) => 3 + z / 20 * (h - 6);
+  for (const z of [5, 10, 15]) { viz.line(g, L, viz.snap(g, Y(z)), w, viz.snap(g, Y(z)), p.line); }
+  ctx.font = `8px ${p.mono}`;
+  for (const z of [5, 10, 15]) viz.text(g, z, 0, Y(z), p.dim, "left");
+  viz.line(g, L, viz.snap(g, 1), w, viz.snap(g, 1), p.faint);
+  const proj = (e) => (e.x - FA[0]) * FU[0] + (e.y - FA[1]) * FU[1];
+  for (const e of CAT) { const r = .6 + (e.M - .8) * .7; ctx.fillStyle = e.t0 > t - 86400 ? p.ink : p.dim; ctx.fillRect(X(proj(e)) - r, Y(e.z) - r, 2 * r, 2 * r); }
+  for (const e of live) if (e !== latest) { ctx.fillStyle = tok("--hi"); ctx.fillRect(X(proj(e)) - 1.5, Y(e.z) - 1.5, 3, 3); }
+  if (latest) { ctx.strokeStyle = p.accent; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X(proj(latest)), Y(latest.z), 3.5, 0, 7); ctx.stroke(); }
+  viz.text(g, "A", L + 2, h - 7, p.ink, "left", "middle", true);
+  viz.text(g, "A′", w - 2, h - 7, p.ink, "right", "middle", true);
+}
+
+// ---------------- catalog ----------------
+const BINS = 17, BM0 = .8, BW = .2;
+const binOf = (M) => clamp(Math.floor((M - BM0) / BW), 0, BINS - 1);
+function drawGR(all, latest) {
+  const n = new Array(BINS).fill(0); for (const e of all) n[binOf(e.M)]++;
+  const mx = Math.max(...n), lg = (v) => Math.log10(v + 1) / Math.log10(mx + 1);
+  viz.bars($("gr"), n.map(lg), { accentIndex: latest ? binOf(latest.M) : -1, gap: 2 });
+  const g = viz.setup($("gr-ov")), { ctx, p, w, h } = g, X = (M) => (M - BM0) / (BINS * BW) * w, Yv = (v) => h - 1 - v * (h - 1);
+  // fit: log10 N = a - b M over bins above Mc
+  const Mc = 1.3; let sx = 0, sy = 0, sxx = 0, sxy = 0, k = 0;
+  for (let i = 0; i < BINS; i++) { const M = BM0 + (i + .5) * BW; if (M < Mc || !n[i]) continue; const y = Math.log10(n[i]); sx += M; sy += y; sxx += M * M; sxy += M * y; k++; }
+  const b = -(k * sxy - sx * sy) / (k * sxx - sx * sx), a = (sy + b * sx) / k;
+  ctx.strokeStyle = tok("--hi"); ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath();
+  for (let M = Mc; M <= 4.2; M += .05) ctx.lineTo(X(M), Yv(lg(Math.pow(10, a - b * M))));
+  ctx.stroke(); ctx.setLineDash([]);
+  const xm = viz.snap(g, X(Mc));
+  viz.line(g, xm, 0, xm, h, p.dim, true);
+  ctx.font = `8px ${p.mono}`;
+  viz.text(g, "Mc 1.3", xm + 3, 6, p.ink, "left", "middle", true);
+  for (const [v, lab] of [[10, "10"], [100, "100"]]) if (v <= mx * 1.2) { const y = viz.snap(g, Yv(lg(v))); viz.text(g, lab, w - 1, y - 5, p.dim, "right", "middle", true); viz.line(g, w - 12, y, w, y, p.dim); }
+  return { b, a, n };
+}
+function renderList(t, live, latest) {
+  const rows = [...live.slice().reverse().map((e) => ({ e, isLive: true })), ...CAT.map((e) => ({ e }))].slice(0, 17);
+  const head = ["UTC", "ML", "Z km", "Location", "Q", "Picks"].map((s, i) => `<span class="h${i >= 4 ? " r" : ""}">${s}</span>`).join("");
+  $("ev").innerHTML = head + rows.map(({ e, isLive }) => {
+    const nw = e === latest, cls = nw ? "is-new" : "";
+    const tm = e.t0 > t - 86400 ? clock(BASE + e.t0) : `-${Math.floor((t - e.t0) / 86400)}d ${clock(BASE + e.t0).slice(0, 5)}`;
+    const picks = isLive ? `${e.arr.filter((a) => t > a.tp + .4).length + e.arr.filter((a) => t > a.ts + .9).length}/12` : `${e.np}/12`;
+    return `<span class="${cls || "d"}">${tm}</span><span class="${cls || "hi"}">${e.M.toFixed(1)}</span><span class="${cls}">${e.z.toFixed(1)}</span><span class="${cls}">${e.loc}</span><span class="${cls || "d"}">${isLive ? "A" : e.q}</span><span class="r ${cls}">${picks}</span>`;
+  }).join("");
+}
+function renderHealth(t) {
+  const late = (s, i) => (s.lat + .25 * Math.sin(t * .9 + i * 2)).toFixed(1);
+  const h = ['<span class="h"></span>', ...STA.map((s) => `<span class="h">${s.c}</span>`),
+    '<span class="r">Latency s</span>', ...STA.map((s, i) => `<span${s.late ? ' class="is-on"' : ""}>${late(s, i)}</span>`),
+    '<span class="r">SNR dB</span>', ...STA.map((s, i) => `<span>${s.snr + Math.round(Math.sin(t * .4 + i))}</span>`),
+    '<span class="r">Gaps 24h</span>', ...STA.map((s) => `<span>${s.late ? 7 : s.c === "KESH" ? 1 : 0}</span>`),
+    '<span class="r">Clock</span>', ...STA.map((s) => `<span>${s.late ? "NTP" : "GPS"}</span>`)];
+  $("health").innerHTML = h.join("");
+}
+
+// ---------------- loop ----------------
+let lastLatest = null, bgDrawn = false;
+function drawStatic() { drawMapBg(); lastLatest = undefined; }
+drawStatic();
+document.fonts?.ready.then(drawStatic);
+
+iuLoop((frame, t) => {
+  const kMax = Math.floor((t + 14) / 42);
+  const evs = []; for (let k = kMax - 3; k <= kMax; k++) evs.push(ev(k));
+  const live = []; for (let k = -1; k <= kMax; k++) if (ev(k).td <= t) live.push(ev(k));
+  const latest = live[live.length - 1] || null;
+  drawTraces(t, evs, latest);
+  drawMap(t, live, latest);
+  const changed = latest !== lastLatest;
+  if (changed) {
+    lastLatest = latest;
+    const all = [...CAT, ...live];
+    const fit = drawGR(all, latest);
+    $("gr-meta").textContent = `ML · log N`;
+    const day = all.filter((e) => e.t0 > t - 86400).length, mxM = Math.max(...all.map((e) => e.M));
+    $("gr-stats").innerHTML = [["b", "G-R slope", fit.b.toFixed(2).replace(/^0/, "")], ["Mc", "Max curv", "1.3"], ["Max", "ML 7 d", mxM.toFixed(1)], ["Rate", "Per day", (all.length / 7).toFixed(1)], ["24 h", "Located", day]]
+      .map((r) => r.map((c) => `<span>${c}</span>`).join("")).join("");
+    $("ev-meta").textContent = `${all.length} · 7 d · ${all.filter((e) => e.t0 > t - 86400).length} in 24 h`;
+    drawSection(t, live, latest);
+    if (latest) {
+      $("m-ml").innerHTML = `${Math.floor(latest.M)}<span class="lo">.${Math.round((latest.M % 1) * 10) % 10}</span>`;
+      $("m-z").innerHTML = `${Math.floor(latest.z)}<span class="lo">.${Math.round((latest.z % 1) * 10) % 10}</span><span class="unit">km</span>`;
+      $("m-rms").innerHTML = `${latest.rms.toFixed(2).replace(/^0/, "")}<span class="unit">s</span>`;
+      $("m-gap").innerHTML = `${Math.round(latest.gap)}<span class="unit">deg</span>`;
+    }
+  }
+  if (changed || frame % 10 === 0) renderList(t, live, latest);
+  const trig = evs.some((e) => t > e.arr.reduce((m, a) => Math.min(m, a.tp), 1e9) && t < e.td + 6);
+  const st = $("m-state");
+  st.textContent = trig ? "Trigger" : "Listen"; st.classList.toggle("iu-accent", trig);
+  if (frame % 15 === 0) renderHealth(t);
+  $("clock").textContent = `${clock(BASE + t)} UTC`;
+  $("rec-head").textContent = latest ? `Record · 60 s · BP 1-20 Hz · origin ${clock(BASE + latest.t0)}` : "Record · 60 s · BP 1-20 Hz";
+});
+</script>
+</body>
+</html>

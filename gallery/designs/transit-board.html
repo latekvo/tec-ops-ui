@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Transit Board</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+  body { display: flex; flex-direction: column; padding: 0 6px; box-sizing: border-box; }
+  .iu-panel { min-height: 0; flex: 1 1 0; }
+
+  /* phone chrome */
+  .sbar { flex: none; height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 6px 14px 0; color: var(--hi); font-size: 11px; }
+  .sbar .r { color: var(--ink); display: flex; gap: 8px; }
+  .home { flex: none; height: 22px; display: grid; place-items: center; }
+  .home::before { content: ""; width: 128px; height: 4px; background: var(--ink); }
+  .switch { flex: none; padding: 8px 0 0; }
+  .switch .iu-seg > button { height: 28px; }
+
+  .iu-metrics .iu-num { font-size: var(--fs-num-sm); }
+
+  /* departures */
+  .deps { display: flex; flex-direction: column; }
+  .dep { display: grid; grid-template-columns: 34px minmax(0, 1fr) 44px 72px; column-gap: 10px; align-items: center; height: 43px; border-top: 1px solid var(--line); }
+  .dep:last-child { border-bottom: 1px solid var(--line); }
+  .dep .ln { height: 24px; display: grid; place-items: center; border: 1px solid var(--line-hi); color: var(--hi); font: 400 12px/1 var(--font-mono); letter-spacing: 0; }
+  .dep .ln.bus { border-style: dashed; }
+  .dep.is-next .ln { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .dep .to { color: var(--hi); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+  .dep .via { color: var(--dim); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-micro); margin-top: 3px; }
+  .dep .dl { text-align: right; color: var(--dim); line-height: 1.2; }
+  .dep .dl b { display: block; font-weight: 400; color: var(--ink); }
+  .dep .dl b.late { color: var(--hi); }
+  .dep .occ { display: inline-flex; gap: 2px; margin-top: 4px; }
+  .dep .occ > i { width: 5px; height: 4px; background: var(--faint); }
+  .dep .occ > i.f { background: var(--dim); }
+  .dep .cd { text-align: right; font-size: 30px; }
+  .dep .cd .unit { margin-left: 3px; }
+  .dep .cd.due { font-size: var(--fs-num-sm); }
+
+  /* service alert: marquee row */
+  .alert { flex: none; display: flex; align-items: center; gap: 8px; height: 20px; overflow: hidden; }
+  .alert .iu-chip { flex: none; }
+  .alert .mq { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-transform: uppercase; color: var(--ink); }
+  .alert .mq > span { display: inline-block; will-change: transform; }
+</style>
+</head>
+<body class="iu">
+  <div class="sbar"><span id="sb-clock">21:47</span><span class="r"><span>5G ▮▮▮▯</span><span>82%</span></span></div>
+  <article class="iu-panel">
+    <header class="iu-head">Haller Bridge</header>
+    <nav class="iu-ttabs is-spread"><button class="is-on">Departures</button><button>Arrivals</button><button>Lines</button><button>Map</button></nav>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Local time</span><span class="iu-num" id="m-clock">21:47</span></div>
+      <div class="iu-metric"><span class="iu-label">On time · 1h</span><span class="iu-num" id="m-punct">82<span class="unit">%</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Avg delay</span><span class="iu-num" id="m-delay">+1.4<span class="unit">min</span></span></div>
+    </div>
+
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Next departures · pl A B C</span><span id="d-upd">rt feed</span></div>
+      <div class="deps" id="deps"></div>
+    </div>
+
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Line 7 · live</span><span id="l-meta">■ on time □ late ▒ load</span></div>
+      <div class="iu-viz" style="--h: 130px"><canvas id="line"></canvas></div>
+    </div>
+
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Next 60 min</span><span>sched ┊ live</span></div>
+      <div class="iu-viz" style="--h: 72px"><canvas id="tl"></canvas></div>
+    </div>
+
+    <div class="alert"><span class="iu-chip is-on">Alert</span><div class="mq"><span id="mq"></span></div></div>
+
+    <dl class="iu-tblock"><div><dt>Town</dt><dd>Kessmar</dd></div><div><dt>Feed</dt><dd>Realtime</dd></div><div><dt>Updated</dt><dd id="f-upd">00 s ago</dd></div><div><dt>Id</dt><dd>ST-2214</dd></div></dl>
+  </article>
+  <div class="switch"><div class="iu-seg"><button class="is-on">Haller Br</button><button>Mill Gate</button><button>Saltmarket</button><button>+ Near</button></div></div>
+  <div class="home"></div>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, "0");
+  const hm = (s) => { s = ((Math.floor(s) % 86400) + 86400) % 86400; return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}`; };
+  function hx(k, s) {
+    let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(s + 1, 0xc2b2ae35);
+    x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); x ^= x >>> 16;
+    return (x >>> 0) / 4294967296;
+  }
+  const pal = (el) => ({ ...viz.palette(el), hi: getComputedStyle(el).getPropertyValue("--hi").trim() });
+
+  // ---------- network: line 7 runs Saltmarket <-> Brannock Hill through this stop ----------
+  const SPEED = 6;                       // demo clock runs 6x
+  const BASE = 21 * 3600 + 47 * 60 + 10; // 21:47:10 at load
+  const STOPS = ["Saltmkt", "Weir St", "Old Cust", "Glasswks", "Haller Br", "Tannery", "Fennick", "Mill Gate", "Copper Yd", "Brannock"];
+  const HERE = 4, DW = 20, HW7 = 390;
+  const HOP = [95, 80, 120, 90, 75, 110, 85, 130, 100];
+  const ARR = [0]; HOP.forEach((h, i) => ARR.push(ARR[i] + DW + h)); // arrival offset at each stop
+  const RUN = ARR[ARR.length - 1];
+  // trip n in direction dir: scheduled start, live delay (s)
+  const start7 = (dir, n) => n * HW7 + (dir ? 170 : 0);
+  const delay7 = (dir, n) => Math.round(hx(n, 31 + dir) * 300 - 60);
+  // fractional stop index of a trip `el` seconds after it left its first stop
+  function fidx(el) {
+    if (el <= 0) return 0;
+    for (let i = 0; i < HOP.length; i++) {
+      if (el < ARR[i] + DW) return i;
+      if (el < ARR[i + 1]) return i + (el - ARR[i] - DW) / HOP[i];
+    }
+    return STOPS.length - 1;
+  }
+
+  // other patterns served at this stop (headway, phase in s, delay spread)
+  const PAT = [
+    { line: "7", dest: "Brannock Hill", short: "Brannock", via: "Tannery Row", pl: "A", dir: 0 },
+    { line: "7", dest: "Saltmarket", short: "Saltmarket", via: "Old Customs", pl: "B", dir: 1 },
+    { line: "3", dest: "Copper Yard", short: "Copper Yd", via: "Mill Gate", pl: "A", hw: 480, ph: 140, d0: -40, d1: 160 },
+    { line: "11", dest: "Old Customs", short: "Old Cust", via: "div. Copper Yd", pl: "B", hw: 1200, ph: 430, d0: 240, d1: 420 },
+    { line: "42", dest: "Kessmar Airfield", short: "Airfield", via: "Ring Rd", pl: "C", hw: 900, ph: 260, d0: -60, d1: 120, bus: true },
+  ];
+  function departures(now, horizon) {
+    const out = [];
+    PAT.forEach((p, pi) => {
+      if (p.hw == null) { // line 7: from the trip model, departure from this stop
+        const at = (p.dir ? ARR[STOPS.length - 1 - HERE] : ARR[HERE]) + DW;
+        for (let n = Math.floor((now - BASE0 - start7(p.dir, 0) - at - 600) / HW7); ; n++) {
+          const sched = BASE0 + start7(p.dir, n) + at, d = delay7(p.dir, n), eta = sched + d;
+          if (sched - 600 > now + horizon) break;
+          if (eta > now - 12 && eta < now + horizon) out.push({ ...p, pi, n, sched, d, eta, veh: 4400 + ((n * 7 + p.dir * 3) % 60), load: Math.floor(hx(n, 7 + p.dir) * 4) });
+        }
+      } else {
+        for (let n = Math.floor((now - BASE0 - p.ph - 600) / p.hw); ; n++) {
+          const sched = BASE0 + p.ph + n * p.hw, d = Math.round(p.d0 + hx(n, 50 + pi) * (p.d1 - p.d0)), eta = sched + d;
+          if (sched - 600 > now + horizon) break;
+          if (eta > now - 12 && eta < now + horizon) out.push({ ...p, pi, n, sched, d, eta, veh: (p.bus ? 820 : 4300) + ((n * 5 + pi) % 40), load: Math.floor(hx(n, 60 + pi) * 4) });
+        }
+      }
+    });
+    return out.sort((a, b) => a.eta - b.eta);
+  }
+  const BASE0 = BASE - 1900; // network timetable origin
+
+  // ---------- departures list ----------
+  const ROWS = 7;
+  $("deps").innerHTML = Array.from({ length: ROWS }, () =>
+    `<div class="dep"><b class="ln"></b><div><div class="to"></div><div class="via"></div></div><div class="dl"><b></b><span class="occ"><i></i><i></i><i></i></span></div><span class="iu-num cd"></span></div>`).join("");
+  const rowEls = [...document.querySelectorAll(".dep")];
+  const fmtDelay = (d) => { const m = Math.round(d / 60); return m === 0 ? "±0" : (m > 0 ? "+" : "−") + Math.abs(m); };
+  function renderDeps(list, now) {
+    rowEls.forEach((el, i) => {
+      const d = list[i];
+      if (!d) { el.style.visibility = "hidden"; return; }
+      el.style.visibility = "";
+      el.classList.toggle("is-next", i === 0);
+      const ln = el.querySelector(".ln"); ln.textContent = d.line; ln.classList.toggle("bus", !!d.bus);
+      el.querySelector(".to").textContent = d.dest;
+      el.querySelector(".via").textContent = `pl ${d.pl} · ${d.via} · #${d.veh}`;
+      const b = el.querySelector(".dl b"); b.textContent = fmtDelay(d.d); b.className = d.d >= 150 ? "late" : "";
+      el.querySelectorAll(".occ i").forEach((o, k) => o.classList.toggle("f", k < d.load));
+      el.querySelector(".dl").lastChild.title = "";
+      const s = d.eta - now, cd = el.querySelector(".cd");
+      cd.classList.toggle("due", s < 30);
+      if (s < 30) cd.innerHTML = s < 0 ? "Dep" : "Due";
+      else if (i === 0) cd.innerHTML = `${Math.floor(s / 60)}<span class="lo">:${pad(Math.floor(s % 60))}</span>`;
+      else cd.innerHTML = `${Math.floor(s / 60)}<span class="unit">min</span>`;
+      el.querySelector(".dl").firstElementChild.title = hm(d.sched);
+    });
+  }
+
+  // ---------- line diagram: two tracks, stops, vehicles, dithered crowding band ----------
+  const band = document.createElement("canvas");
+  let bandKey = "";
+  function drawBand(g, now) {
+    // crowding along the route per direction, from a slow-moving field; cached, redrawn every 6th frame
+    band.width = g.W; band.height = g.H;
+    const bg = viz.setup(band), c = (() => { const cs = viz.palette($("line")); return cs; })();
+    const ink = (() => { const p = document.createElement("canvas").getContext("2d"); p.fillStyle = c.ink; const s = p.fillStyle; return s[0] === "#" ? [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)) : s.match(/[\d.]+/g).slice(0, 3).map(Number); })();
+    const { x0, x1, yA, yB } = geo(g);
+    viz.raster(bg, (d) => {
+      for (let y = 0; y < bg.H; y += bg.cell) {
+        const yc = y / bg.dpr; let dir = -1;
+        if (yc > yA + 4 && yc < yA + 12) dir = 0; else if (yc > yB - 12 && yc < yB - 4) dir = 1;
+        if (dir < 0) continue;
+        for (let x = 0; x < bg.W; x += bg.cell) {
+          const xc = x / bg.dpr; if (xc < x0 || xc > x1) continue;
+          const u = (xc - x0) / (x1 - x0), peak = dir ? 1 - u : u;
+          const v = .15 + .55 * Math.exp(-(((peak - .42) / .22) ** 2)) + .25 * Math.sin(u * 9 + now / 400 + dir * 2) * .5;
+          if (viz.quant(v, viz.bayer(bg, x, y), 2)) viz.put(d, bg, x, y, ink, 150);
+        }
+      }
+    });
+  }
+  const rank = (i) => (i === HERE ? 0 : i === 0 || i === STOPS.length - 1 ? 1 : 2);
+  const geo = (g) => ({ x0: 14, x1: g.w - 8, yA: 38, yB: 90 });
+  function lineDiagram(cv, now, frame) {
+    const g = viz.setup(cv), { ctx, w, h } = g, p = pal(cv), { x0, x1, yA, yB } = geo(g);
+    const key = `${g.W}x${g.H}|${p.ink}`;
+    if (frame % 6 === 0 || key !== bandKey) { drawBand(g, now); bandKey = key; }
+    ctx.drawImage(band, 0, 0, w, h);
+    const X = (f) => x0 + (f / (STOPS.length - 1)) * (x1 - x0);
+    viz.line(g, x0, viz.snap(g, yA), x1, viz.snap(g, yA), p.dim);
+    viz.line(g, x0, viz.snap(g, yB), x1, viz.snap(g, yB), p.dim);
+    viz.text(g, "A", 2, yA, p.dim); viz.text(g, "B", 2, yB, p.dim);
+    const placed = [[], []];
+    const order = STOPS.map((_, i) => i).sort((a, b) => rank(a) - rank(b));
+    order.forEach((i) => {
+      const s = STOPS[i], x = viz.snap(g, X(i)), here = i === HERE;
+      ctx.fillStyle = here ? p.hi : p.ink;
+      ctx.fillRect(x - 1.5, yA - 1.5, 3, 3); ctx.fillRect(x - 1.5, yB - 1.5, 3, 3);
+      if (here) { viz.line(g, x, yA - 14, x, yB + 14, p.hi); }
+      // stop names alternate above/below; this stop and the termini win, a name touching an earlier one is dropped
+      const up = i % 2 === 0, last = i === STOPS.length - 1, lbl = s.toUpperCase();
+      ctx.font = `${here ? 9 : 8}px ${p.mono}`;
+      const tw = ctx.measureText(lbl).width, left = i === 0 ? x - 3 : last ? x + 3 - tw : x - tw / 2;
+      const row = placed[up ? 0 : 1];
+      if (!row.some(([a, b]) => left < b + 6 && left + tw > a - 6)) {
+        ctx.fillStyle = here ? p.hi : p.dim; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(lbl, left, up ? yA - 20 : yB + 21);
+        row.push([left, left + tw]);
+      }
+      viz.line(g, x, up ? yA - 14 : yB + 6, x, up ? yA - 6 : yB + 14, here ? p.hi : p.faint);
+    });
+    ctx.font = `9px ${p.mono}`;
+    // vehicles
+    let nextA = null, nextB = null;
+    for (const dir of [0, 1]) {
+      const n0 = Math.floor((now - BASE0 - RUN - 400) / HW7);
+      for (let n = n0; n < n0 + 12; n++) {
+        const st = BASE0 + start7(dir, n) + delay7(dir, n), el = now - st;
+        if (el < -30 || el > RUN + 10) continue;
+        const f = fidx(el), idx = dir ? STOPS.length - 1 - f : f, x = X(idx), y = dir ? yB : yA;
+        const late = delay7(dir, n) >= 150;
+        const approaching = dir ? idx > HERE - .001 : idx < HERE + .001;
+        ctx.fillStyle = p.bg; ctx.fillRect(x - 6, y - 3, 12, 6);
+        ctx.strokeStyle = p.ink; ctx.lineWidth = 1;
+        if (late) ctx.strokeRect(x - 5.5, y - 2.5, 11, 5); else { ctx.fillStyle = p.ink; ctx.fillRect(x - 6, y - 3, 12, 6); }
+        // direction nub
+        ctx.fillStyle = p.ink; ctx.fillRect(dir ? x - 8 : x + 6, y - 1, 2, 2);
+        const eta = st + (dir ? ARR[STOPS.length - 1 - HERE] : ARR[HERE]) + DW;
+        if (approaching && eta >= now - 5) {
+          if (!dir && (!nextA || eta < nextA.eta)) nextA = { x, y, eta, veh: 4400 + ((n * 7) % 60) };
+          if (dir && (!nextB || eta < nextB.eta)) nextB = { x, y, eta, veh: 4400 + ((n * 7 + 3) % 60) };
+        }
+      }
+    }
+    for (const v of [nextA, nextB]) {
+      if (!v) continue;
+      const below = v === nextA, ty = below ? v.y + 20 : v.y - 20;
+      ctx.strokeStyle = p.hi; ctx.lineWidth = g.hair; ctx.strokeRect(v.x - 8.5, v.y - 5.5, 17, 11);
+      const s = Math.max(0, v.eta - now), lbl = `${v.veh} · ${s < 60 ? "due" : Math.floor(s / 60) + " min"}`;
+      const lx = Math.min(Math.max(v.x, x0 + 34), x1 - 34);
+      viz.line(g, viz.snap(g, v.x), below ? v.y + 6 : v.y - 6, viz.snap(g, v.x), below ? ty - 5 : ty + 5, p.hi);
+      viz.text(g, lbl, lx, ty, p.hi, "center", "middle", true);
+    }
+    return { nextA, nextB };
+  }
+
+  // ---------- next 60 min: one row per pattern, scheduled tick vs live tick ----------
+  function timeline(cv, deps, now) {
+    const g = viz.setup(cv), { ctx, w, h } = g, p = pal(cv);
+    const lw = 92, x0 = lw, x1 = w - 4, top = 2, rh = (h - top - 14) / PAT.length, X = (s) => x0 + ((s - now) / 3600) * (x1 - x0);
+    for (let m = 0; m <= 60; m += 15) {
+      const x = viz.snap(g, x0 + (m / 60) * (x1 - x0));
+      viz.line(g, x, top, x, h - 12, m ? p.line : p.dim, !!m);
+      viz.text(g, m ? `+${m}` : "now", x, h - 1, p.dim, m === 60 ? "right" : m ? "center" : "left", "bottom");
+    }
+    PAT.forEach((pt, i) => {
+      const y = top + i * rh + rh / 2;
+      ctx.font = `9px ${p.mono}`; ctx.textBaseline = "middle"; ctx.textAlign = "left";
+      ctx.fillStyle = p.hi; ctx.fillText(pt.line, 0, y);
+      ctx.fillStyle = p.dim; ctx.fillText(pt.short.toUpperCase(), 18, y);
+      viz.line(g, x0, viz.snap(g, y), x1, viz.snap(g, y), p.line);
+      for (const d of deps) {
+        if (d.pi !== i) continue;
+        const xs = X(d.sched), xe = X(d.eta);
+        if (xe < x0 - 1 || xe > x1) continue;
+        if (Math.abs(xe - xs) > 1.5 && xs >= x0) { viz.line(g, xs, viz.snap(g, y), xe, viz.snap(g, y), p.ink); viz.line(g, viz.snap(g, xs), y - 2, viz.snap(g, xs), y + 2, p.dim); }
+        ctx.fillStyle = d.d >= 150 ? p.hi : p.ink; ctx.fillRect(Math.round(xe * g.dpr) / g.dpr - .5, y - 4, 1.5, 8);
+      }
+    });
+  }
+
+  // ---------- alert marquee ----------
+  const ALERT = "Line 11 diverted via Copper Yd until 23:45 · track works Old Customs bridge · replacement bus 11E from stop C every 12 min · ";
+  $("mq").textContent = ALERT + ALERT;
+
+  let t0 = null, lastSec = -1, deps = [];
+  iuLoop((frame, t) => {
+    if (t0 === null) t0 = t;
+    const now = BASE + (t - t0) * SPEED;
+    const sec = Math.floor(now);
+    if (sec !== lastSec) {
+      lastSec = sec;
+      deps = departures(now, 3700);
+      const shown = deps.filter((d) => d.eta - now > -8);
+      renderDeps(shown, now);
+      timeline($("tl"), deps, now);
+      $("sb-clock").textContent = hm(now);
+      $("m-clock").innerHTML = `${hm(now)}<span class="lo">:${pad(sec % 60)}</span>`;
+      const near = shown.slice(0, 10), avg = near.reduce((a, d) => a + d.d, 0) / Math.max(1, near.length) / 60;
+      $("m-delay").innerHTML = `${avg >= 0 ? "+" : "−"}${Math.abs(avg).toFixed(1)}<span class="unit">min</span>`;
+      const ok = near.filter((d) => d.d < 120).length;
+      $("m-punct").innerHTML = `${Math.round(78 + 10 * ok / Math.max(1, near.length))}<span class="unit">%</span>`;
+      $("f-upd").textContent = `${pad(sec % 30)} s ago`;
+      $("d-upd").textContent = `rt feed · ${hm(now)}:${pad(sec % 60)}`;
+    }
+    lineDiagram($("line"), now, frame);
+    const mq = $("mq"), half = mq.scrollWidth / 2;
+    mq.style.transform = `translateX(${-(((t - t0) * 28) % half).toFixed(1)}px)`;
+  });
+</script>
+</body>
+</html>

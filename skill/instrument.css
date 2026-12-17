@@ -1,0 +1,202 @@
+/* instrument.css - dense monochrome instrument-panel UI.
+   Everything visual is a token below: retheme by overriding them on .iu (see [data-theme]). */
+
+:root {
+  --bg: #000;
+  --panel: #030303;
+  --raise: #0e0e0e;       /* button / matrix cell fill */
+  --line: #222;           /* hairlines */
+  --line-hi: #3c3c3c;     /* control outlines */
+  --faint: #444;          /* empty tracks, inactive segments */
+  --dim: #8c8c8c;         /* meta text, units, secondary digits */
+  --ink: #d6d6d6;         /* labels */
+  --hi: #fff;             /* readouts, active text */
+  --accent: #fa2a1e;      /* the one signal color: active / current / alarm */
+  --on-accent: #fff;
+
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-num: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+  --fs-micro: 8px;        /* units, axis ticks, matrix cells */
+  --fs-label: 10px;       /* labels, params, lists, buttons */
+  --fs-head: 11px;        /* panel title */
+  --fs-num: 34px;         /* hero readouts */
+  --fs-num-sm: 20px;
+  --num-weight: 300;
+  --track: .06em;
+  --pad: 12px;
+}
+
+.iu[data-theme="phosphor"] { --accent: #3dff8f; --on-accent: #000; }
+.iu[data-theme="paper"] {
+  --bg: #ecebe6; --panel: #f4f3ef; --raise: #e4e3de;
+  --line: #d2d1cb; --line-hi: #a5a49e; --faint: #bdbcb6; --dim: #6b6b6b; --ink: #2a2a2a; --hi: #000;
+}
+
+.iu {
+  background: var(--bg); color: var(--ink);
+  font: 400 var(--fs-label)/1.35 var(--font-mono); letter-spacing: var(--track);
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+}
+.iu *, .iu *::before, .iu *::after { box-sizing: border-box; }
+.iu canvas { display: block; width: 100%; height: 100%; }
+.iu button { font: inherit; letter-spacing: inherit; }
+
+/* ---------- dock of panes, each with sheet tabs ---------- */
+.iu-dock { display: grid; gap: 8px; min-height: 0; }
+.iu-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+/* <nav class="iu-sheets"><span class="is-on">Name</span><span>Name</span></nav>: numbered by the kit, the open sheet joins the panel under it */
+.iu-sheets { flex: none; display: flex; counter-reset: sheet; text-transform: uppercase; white-space: nowrap; }
+.iu-sheets > * { padding: 5px 10px 4px; border: 1px solid var(--line); border-width: 1px 1px 0 0; color: var(--dim); cursor: pointer; }
+.iu-sheets > :first-child { border-left-width: 1px; }
+.iu-sheets > *::before { counter-increment: sheet; content: counter(sheet); margin-right: 8px; color: var(--faint); }
+.iu-sheets > .is-on { position: relative; z-index: 1; margin-bottom: -1px; padding-bottom: 5px; background: var(--panel); color: var(--hi); }
+.iu-sheets > .is-on::before { color: var(--dim); }
+.iu-pane > .iu-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
+/* ---------- panel: one instrument ---------- */
+.iu-panel {
+  position: relative; flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 0 var(--pad); background: var(--panel); border: 1px solid var(--line);
+}
+.iu-head { /* title over a rule that meets the panel's border */
+  flex: none; display: flex; align-items: baseline; gap: 8px; margin: 0 calc(-1 * var(--pad)); padding: 6px var(--pad) 5px; border-bottom: 1px solid var(--line);
+  font-size: var(--fs-head); color: var(--hi); text-transform: uppercase; white-space: nowrap; overflow: hidden;
+}
+/* title block, the panel's last child, in its bottom-right corner: <dl class="iu-tblock"><div><dt>Label</dt><dd>value</dd></div>…</dl>, the Id cell last */
+.iu-tblock {
+  flex: none; display: flex; min-width: 0; max-width: calc(100% + var(--pad)); margin: auto calc(-1 * var(--pad)) 0 auto;
+  border-top: 1px solid var(--line); border-left: 1px solid var(--line); text-transform: uppercase; white-space: nowrap;
+}
+.iu-tblock > div { min-width: 0; padding: 3px 8px 4px; }
+.iu-tblock > div + div { border-left: 1px solid var(--line); }
+.iu-tblock :is(dt, dd) { margin: 0; overflow: hidden; text-overflow: ellipsis; }
+.iu-tblock dt { font-size: var(--fs-micro); line-height: 10px; color: var(--dim); }
+.iu-tblock dd { line-height: 13px; color: var(--hi); }
+
+/* ---------- layout ---------- */
+.iu-row { display: flex; gap: var(--pad); min-width: 0; }
+.iu-row > * { flex: 1 1 0; min-width: 0; }
+.iu-section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.iu-section-head { display: flex; justify-content: space-between; gap: 8px; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.iu-section-head:has(> .iu-ttabs) { align-items: baseline; }
+.iu-section-head > :not(:first-child) { color: var(--dim); }
+.iu-viz { position: relative; height: var(--h, 120px); min-width: 0; }
+.iu-viz > canvas { position: absolute; inset: 0; }
+.iu-viz.is-fill { flex: 1 1 0; height: auto; min-height: var(--h, 40px); } /* takes the panel's leftover height */
+.iu-section:has(> .iu-viz.is-fill) { flex: 1 1 0; min-height: 0; }
+.iu-viz > .iu-chip { position: absolute; }
+
+/* ---------- readouts ---------- */
+.iu-metrics { display: flex; gap: 16px; }
+.iu-metric { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; } /* the label sits under its value; labels share a line */
+.iu-metric > .iu-label { order: 1; color: var(--dim); }
+.iu-metric > .iu-label ~ :not(.iu-num, .iu-word) { order: 2; }
+.iu-label { display: block; color: var(--ink); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iu-num {
+  display: block; font: var(--num-weight) var(--fs-num)/1.05 var(--font-num); letter-spacing: -.02em;
+  color: var(--hi); white-space: nowrap; font-variant-numeric: proportional-nums;
+}
+.iu-num.is-sm { font-size: var(--fs-num-sm); }
+.iu-num .lo { color: var(--dim); }                 /* secondary digits: decimals, totals */
+.iu-num .unit, .iu-unit { font: 400 var(--fs-micro)/1 var(--font-mono); letter-spacing: var(--track); color: var(--dim); margin-left: 4px; text-transform: uppercase; }
+.iu-word { font: var(--num-weight) var(--fs-num-sm)/1.1 var(--font-num); text-transform: uppercase; color: var(--hi); }
+.iu-accent { color: var(--accent) !important; }
+.iu-dim { color: var(--dim) !important; }
+.iu-hi { color: var(--hi) !important; }
+
+/* ---------- controls ---------- */
+.iu-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+.iu-btn, .iu-seg > button {
+  appearance: none; height: 22px; padding: 0 8px; cursor: pointer; text-transform: uppercase; white-space: nowrap;
+  color: var(--ink); background: transparent; border: 1px solid var(--line-hi); border-radius: 0;
+}
+.iu-btn { background: var(--raise); }
+.iu-btn:hover, .iu-seg > button:hover { border-color: var(--dim); color: var(--hi); }
+.iu-btn.is-on, .iu-seg > .is-on, .iu-seg > [aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.iu-seg.is-ink > :is(.is-on, [aria-pressed="true"]) { background: var(--ink); border-color: var(--ink); color: var(--bg); } /* a choice, not a signal */
+.iu-btn.is-inverse { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.iu-btn:focus-visible, .iu-seg > button:focus-visible, .iu-ttabs > :focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.iu-buttons { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 4px; }
+
+.iu-ttabs { display: flex; gap: 14px; border-bottom: 1px solid var(--line); }
+.iu-ttabs.is-spread { justify-content: space-between; }
+.iu-ttabs > * {
+  appearance: none; background: none; border: 0; border-bottom: 1px solid transparent; margin-bottom: -1px;
+  padding: 3px 0; color: var(--dim); text-transform: uppercase; cursor: pointer;
+}
+.iu-ttabs > .is-on { color: var(--hi); border-bottom-color: var(--hi); }
+
+.iu-chip { display: inline-block; padding: 1px 5px; border: 1px solid var(--ink); color: var(--hi); font-size: var(--fs-micro); line-height: 1.3; text-transform: uppercase; background: var(--bg); }
+.iu-chip.is-inverse { background: var(--ink); color: var(--bg); }
+.iu-chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.iu-input {
+  height: 22px; min-width: 0; padding: 0 6px; font: inherit; letter-spacing: inherit; color: var(--hi);
+  background: var(--bg); border: 1px solid var(--line-hi); border-radius: 0; outline: none;
+}
+.iu-input::placeholder { color: var(--dim); }
+.iu-input:hover { border-color: var(--dim); }
+.iu-input:focus { border-color: var(--accent); }
+/* <label class="iu-toggle"><input type="checkbox"> Label</label>; .iu-check is the same with a box */
+.iu-toggle, .iu-check { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; text-transform: uppercase; }
+.iu-toggle > input, .iu-check > input { appearance: none; margin: 0; flex: none; cursor: pointer; border: 1px solid var(--line-hi); background: no-repeat; }
+.iu-toggle > input { width: 26px; height: 12px; background-image: linear-gradient(var(--faint) 0 0); background-size: 8px 6px; background-position: 2px 50%; }
+.iu-toggle > input:checked { border-color: var(--ink); background-image: linear-gradient(var(--hi) 0 0); background-position: calc(100% - 2px) 50%; }
+.iu-check > input { width: 10px; height: 10px; }
+.iu-check > input:checked { border-color: var(--ink); background-image: linear-gradient(var(--hi) 0 0); background-size: 4px 4px; background-position: 50%; }
+:is(.iu-toggle, .iu-check) > input:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+/* parameter: label + value over a small ruler with a pointer. Set --v (0..1) on .iu-param. */
+.iu-params { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 5px 18px; }
+.iu-param { --v: .5; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 6px; }
+.iu-param > .k { color: var(--ink); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iu-param > .v { color: var(--hi); text-align: right; white-space: nowrap; }
+.iu-param > .v small { font-size: inherit; color: var(--dim); margin-left: 3px; }
+.iu-param > .iu-track, .iu-param > input[type="range"] { grid-column: 1 / -1; }
+.iu-track, .iu input[type="range"] { /* ruler: baseline with ticks at 0, 1/4, 1/2, 3/4 and 1 */
+  display: block; width: 100%; height: 7px; margin: 1px 0 0; position: relative; --t: var(--faint);
+  background:
+    linear-gradient(var(--t) 0 0) 0 100% / 100% 1px, linear-gradient(var(--t) 0 0) 0 100% / 1px 4px, linear-gradient(var(--t) 0 0) 25% 100% / 1px 3px,
+    linear-gradient(var(--t) 0 0) 50% 100% / 1px 4px, linear-gradient(var(--t) 0 0) 75% 100% / 1px 3px, linear-gradient(var(--t) 0 0) 100% 100% / 1px 4px;
+  background-repeat: no-repeat;
+}
+.iu-track::after { content: ""; position: absolute; top: 0; width: 7px; height: 6px; left: calc(var(--v) * 100% - 3.5px); background: var(--hi); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.iu input[type="range"] { -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+.iu input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 7px; height: 6px; margin-top: -1px; background: var(--hi); border: 0; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.iu input[type="range"]::-moz-range-thumb { width: 7px; height: 6px; background: var(--hi); border: 0; border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.iu input[type="range"]::-moz-range-track { background: transparent; }
+.iu input[type="range"]:focus-visible { outline: 1px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- data ---------- */
+/* table: <table class="iu-table">, th headers, td.n numbers; rows .is-focus (raised), .is-on (accent text), .is-alert (accent flood). Cells keep their case. */
+.iu-table { width: 100%; border-collapse: collapse; }
+.iu-table th { padding: 0 10px 3px 0; border-bottom: 1px solid var(--line); font-size: var(--fs-micro); font-weight: 400; color: var(--dim); text-align: left; text-transform: uppercase; white-space: nowrap; }
+.iu-table td { padding: 2px 10px 1px 0; color: var(--ink); white-space: nowrap; }
+.iu-table :is(th, td):last-child { padding-right: 0; }
+.iu-table .n { text-align: right; }
+.iu-table tr.is-focus td { background: var(--raise); color: var(--hi); }
+.iu-table tr.is-on td { color: var(--accent); }
+.iu-table tr.is-alert td { background: var(--accent); color: var(--on-accent); }
+
+/* log rows: code | text | value; .is-alert floods the row with accent */
+.iu-log { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 14px; text-transform: uppercase; }
+.iu-log > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iu-log > :nth-child(3n + 1) { color: var(--dim); }
+.iu-log > :nth-child(3n) { color: var(--dim); text-align: right; }
+.iu-log > .is-alert { background: var(--accent); color: var(--on-accent) !important; }
+
+/* matrix: first column row labels, first row headers (.h), cells fill */
+.iu-matrix { display: grid; grid-template-columns: max-content repeat(var(--cols, 6), minmax(0, 1fr)); gap: 1px 2px; font-size: var(--fs-micro); line-height: 11px; text-transform: uppercase; }
+.iu-matrix > * { text-align: center; background: var(--raise); color: var(--ink); }
+.iu-matrix > .h { background: none; color: var(--dim); }
+.iu-matrix > .r { background: none; text-align: left; padding-right: 10px; color: var(--ink); }
+.iu-matrix > .is-on { background: var(--accent); color: var(--on-accent); }
+
+/* meter: label | value | bar, for level stacks */
+.iu-meters { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: center; gap: 2px 8px; text-transform: uppercase; }
+.iu-meters > .v { color: var(--dim); text-align: right; }
+.iu-meter { --v: .5; height: 5px; background: linear-gradient(var(--dim) 0 0) 0 0 / calc(var(--v) * 100%) 100% no-repeat, var(--raise); }
+.iu-meter.is-on { background-image: linear-gradient(var(--accent) 0 0); }
+
+@media (prefers-reduced-motion: reduce) { .iu * { transition: none !important; animation: none !important; } }

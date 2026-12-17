@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Log Explorer</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1194px; height: 834px; overflow: hidden; }
+  body { display: flex; padding: 8px; box-sizing: border-box; }
+  .iu-panel { min-height: 0; }
+
+  /* query bar: text input built from tokens */
+  .qbar { flex: none; display: flex; gap: 8px; height: 26px; }
+  .q { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 8px; border: 1px solid var(--line-hi); background: var(--bg);
+       font-size: 11px; white-space: pre; overflow: hidden; color: var(--ink); }
+  .q .pr { color: var(--dim); margin-right: 8px; }
+  .q .qt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .q .f, .q .o { color: var(--dim); }
+  .q .v { color: var(--hi); }
+  .q .caret { flex: none; width: 6px; height: 14px; background: var(--hi); margin-left: 1px; animation: caret 1.1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .q .hint { margin-left: auto; padding-left: 12px; color: var(--dim); text-transform: uppercase; font-size: var(--fs-micro); }
+  .range { display: flex; gap: 4px; }
+  .range > button { appearance: none; height: 26px; padding: 0 9px; background: transparent; border: 1px solid var(--line-hi); color: var(--dim); text-transform: uppercase; }
+  .range > .is-inv { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+  .qbar .iu-btn { height: 26px; padding: 0 14px; }
+
+  .iu-num > .word { font-size: var(--fs-num-sm); text-transform: uppercase; }
+
+  /* three columns: facets | histogram + table | event drawer */
+  .main { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr) 292px; }
+  .col { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .col + .col { border-left: 1px solid var(--line); padding-left: 12px; }
+  .col:not(:last-child) { padding-right: 12px; }
+
+  /* facets: checkbox + value on its count bar */
+  .ff { flex: none; height: 20px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border: 1px solid var(--line); color: var(--dim); }
+  .ff .caret { width: 1px; height: 11px; background: var(--ink); }
+  .facet { display: flex; flex-direction: column; gap: 3px; }
+  .facet .iu-section-head { margin-bottom: 1px; }
+  .fv { --v: 0; display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; column-gap: 7px; align-items: center; line-height: 12px; }
+  .fv .cb { width: 7px; height: 7px; border: 1px solid var(--dim); }
+  .fv.is-in .cb { background: var(--ink); border-color: var(--ink); }
+  .fv .k { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 1px 4px; color: var(--ink);
+           background: linear-gradient(var(--line) 0 0) 0 0 / calc(var(--v) * 100%) 100% no-repeat; }
+  .fv .n { color: var(--dim); text-align: right; min-width: 34px; }
+  .fv:not(.is-in) .k { color: var(--dim); background: none; }
+
+  /* log table */
+  .tbl { flex: none; display: flex; flex-direction: column; }
+  .tr { display: grid; grid-template-columns: 84px 26px 90px minmax(0, 1fr) 40px; column-gap: 10px; height: 15px; line-height: 15px;
+        padding: 0 6px 0 4px; white-space: nowrap; border-left: 2px solid transparent; color: var(--ink); }
+  .tr > * { overflow: hidden; text-overflow: ellipsis; }
+  .th { flex: none; color: var(--dim); text-transform: uppercase; border-bottom: 1px solid var(--line); height: 17px; }
+  .rows { position: relative; height: calc(33 * 15px); overflow: hidden; } /* whole rows only */
+  .rows-in { position: absolute; left: 0; right: 0; bottom: 0; }
+  .tr .t, .tr .ms { color: var(--dim); }
+  .tr .ms, .th .ms { text-align: right; }
+  .tr .l { text-transform: uppercase; }
+  .tr.lv-ERROR { border-left-color: var(--ink); }
+  .tr.lv-ERROR .l, .tr.lv-ERROR .m { color: var(--hi); }
+  .tr.lv-INFO .l, .tr.lv-INFO .m, .tr.lv-INFO .sv { color: var(--dim); }
+  .tr.is-sel { background: var(--accent); border-left-color: var(--accent); }
+  .tr.is-sel > * { color: var(--on-accent) !important; }
+
+  /* event drawer: JSON fields */
+  .ev .iu-metric .iu-num { font-size: var(--fs-num-sm); }
+  .json { flex: none; margin: 0; font: inherit; line-height: 13px; letter-spacing: 0; }
+  .json > div { display: grid; grid-template-columns: 18px minmax(0, 1fr); white-space: pre; }
+  .json > div > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  .json .ln { color: var(--faint); }
+  .json .p { color: var(--dim); }
+  .json .k { color: var(--dim); }
+  .json .s { color: var(--ink); }
+  .json .n { color: var(--hi); }
+  .ev-acts { --cols: 3; }
+</style>
+</head>
+<body class="iu">
+  <article class="iu-panel">
+    <header class="iu-head">Log explorer</header>
+
+    <div class="qbar">
+      <div class="q"><span class="pr">&gt;</span><span class="qt"><span class="f">env:</span><span class="v">prod</span> <span class="f">service:</span><span class="v">(ledger-* OR settle-* OR pg-* OR auth-gw OR fx-*)</span> <span class="f">level:</span><span class="v">&gt;=info</span> <span class="s">("timeout" OR "deadline")</span></span><span class="caret"></span><span class="hint">312 ms</span></div>
+      <div class="range"><button>5M</button><button class="is-inv">15M</button><button>1H</button><button>6H</button><button>24H</button></div>
+      <button class="iu-btn is-inverse">Run</button>
+    </div>
+
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Matches · 15 min</span><span class="iu-num" id="m-match">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Rate</span><span class="iu-num" id="m-rate">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Errors</span><span class="iu-num" id="m-err">0</span></div>
+      <div class="iu-metric"><span class="iu-label">P99 duration</span><span class="iu-num" id="m-p99">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Services</span><span class="iu-num">5<span class="lo">/23</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Tail · follow err</span><span class="iu-num iu-accent"><span class="word">Live</span><span class="unit" id="m-lag">last +0.0 s</span></span></div>
+    </div>
+
+    <div class="main">
+      <!-- facets -->
+      <aside class="col" id="facets">
+        <div class="iu-section-head"><span>Facets · 6</span><span>in range</span></div>
+        <div class="ff">Filter fields<span class="caret"></span></div>
+      </aside>
+
+      <!-- histogram + table -->
+      <section class="col">
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Matches / 30 s · last 60 min</span><span id="h-meta">range</span></div>
+          <div class="iu-viz is-fill" style="--h: 104px"><canvas id="hist"></canvas></div>
+        </div>
+        <div class="tbl">
+          <div class="tr th"><span>Time</span><span>Lvl</span><span>Service</span><span>Message</span><span class="ms">ms</span></div>
+          <div class="rows" id="rows"><div class="rows-in" id="rows-in"></div></div>
+        </div>
+      </section>
+
+      <!-- event drawer -->
+      <aside class="col ev">
+        <div class="iu-section-head"><span>Event · <span class="iu-hi" id="ev-id">-</span></span><span id="ev-pos">-</span></div>
+        <div class="iu-metrics">
+          <div class="iu-metric"><span class="iu-label">Level</span><span class="iu-num" id="ev-lvl">-</span></div>
+          <div class="iu-metric"><span class="iu-label">Status</span><span class="iu-num" id="ev-st">-</span></div>
+          <div class="iu-metric"><span class="iu-label">Duration</span><span class="iu-num" id="ev-ms">-</span></div>
+        </div>
+        <div class="iu-section-head"><span>Fields</span><span id="ev-nf">-</span></div>
+        <pre class="json" id="json"></pre>
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Trace <span id="tr-id">-</span></span><span id="tr-meta">-</span></div>
+          <div class="iu-viz is-fill" style="--h: 116px"><canvas id="wf"></canvas></div>
+        </div>
+        <div class="iu-buttons ev-acts"><button class="iu-btn">Copy JSON</button><button class="iu-btn">Open trace</button><button class="iu-btn">Context ±50</button></div>
+      </aside>
+    </div>
+
+    <dl class="iu-tblock"><div><dt>Source</dt><dd>prod / eu-west-2</dd></div><div><dt>Index</dt><dd>logs-prod-2026.12.17</dd></div><div><dt>Rows · page 01</dt><dd id="f-rows">-</dd></div><div><dt>Clock</dt><dd id="f-clock">00:00:00</dd></div><div><dt>Id</dt><dd>LX-03</dd></div></dl>
+  </article>
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const pad = (n, l = 2) => String(n).padStart(l, "0");
+  const fmtN = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const CLK0 = 14 * 3600 + 46 * 60; // wall clock at load
+  const clock = (s, ms = false) => {
+    s = ((s % 86400) + 86400) % 86400;
+    const o = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(Math.floor(s % 60))}`;
+    return ms ? `${o}.${pad(Math.floor((s % 1) * 1000), 3)}` : o;
+  };
+  function hx(k, s) { // stable 0..1 per (k, s)
+    let x = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(s + 1, 0xc2b2ae35);
+    x ^= x >>> 16; x = Math.imul(x, 0x7feb352d); x ^= x >>> 15; x = Math.imul(x, 0x846ca68b); x ^= x >>> 16;
+    return (x >>> 0) / 4294967296;
+  }
+  const hex = (k, s, n) => Array.from({ length: n }, (_, i) => "0123456789abcdef"[Math.floor(hx(k, s + i * 7) * 16)]).join("");
+  const b32 = (k, s, n) => Array.from({ length: n }, (_, i) => "0123456789abcdefghjkmnpqrstvwxyz"[Math.floor(hx(k, s + i * 5) * 32)]).join("");
+  const pick = (r, items) => { let a = 0; for (const [v, w] of items) { a += w; if (r < a) return v; } return items[items.length - 1][0]; };
+  const pal = (el) => { const cs = getComputedStyle(el); return { ...viz.palette(el), hi: cs.getPropertyValue("--hi").trim() }; };
+
+  // ---------- data: a deterministic stream of matching log events ----------
+  const SVC = [["ledger-api", .38], ["settle-worker", .26], ["pg-bouncer", .16], ["auth-gw", .12], ["fx-quoter", .08]];
+  const SVCN = SVC.map(([s]) => s);
+  const T = {
+    "ledger-api": {
+      ERROR: (k, r) => { const ms = 3000 + Math.floor(r * 14); return r > .3
+        ? { msg: `POST /v2/transfers 504 upstream timeout after ${ms}ms`, ms, status: 504, etype: "DeadlineExceeded", route: "/v2/transfers", method: "POST" }
+        : { msg: `GET /v2/accounts/{id}/balance 504 deadline exceeded (${ms}ms)`, ms, status: 504, etype: "DeadlineExceeded", route: "/v2/accounts/{id}/balance", method: "GET" }; },
+      WARN: (k, r) => { const ms = 1500 + Math.floor(r * 1380); return { msg: `slow upstream settle-worker:8443 ${ms}ms > budget 1500ms`, ms, status: 201, route: "/v2/transfers", method: "POST" }; },
+      INFO: (k, r) => ({ msg: `retry 2/3 ok after timeout, idem_key=tx_${hex(k, 3, 10)}`, ms: 1600 + Math.floor(r * 900), status: 201, route: "/v2/transfers", method: "POST" }),
+    },
+    "settle-worker": {
+      ERROR: (k, r) => ({ msg: `batch ${88000 + (k % 900)} commit aborted: lock_timeout on ledger_entries after 5000ms`, ms: 5000 + Math.floor(r * 9), etype: "LockTimeout" }),
+      WARN: (k, r) => { const ms = 800 + Math.floor(r * 3600); return { msg: `lock wait ${ms}ms on ledger_entries pk=${7210000 + Math.floor(hx(k, 4) * 9999)}`, ms }; },
+      INFO: (k, r) => { const ms = 120 + Math.floor(r * 400); return { msg: `batch ${88000 + (k % 900)} committed after deadline extension +${ms}ms`, ms }; },
+    },
+    "pg-bouncer": {
+      ERROR: (k, r) => { const ms = 2000 + Math.floor(r * 40); return { msg: `pool ledger_rw exhausted 64/64, client wait timeout ${ms}ms`, ms, etype: "PoolExhausted" }; },
+      WARN: (k, r) => { const ms = 400 + Math.floor(r * 1500); return { msg: `query_wait ${ms}ms on ledger_rw, ${3 + Math.floor(hx(k, 5) * 22)} clients waiting`, ms }; },
+      INFO: (k, r) => ({ msg: `server conn recycled, idle timeout 600s (${40 + Math.floor(r * 24)} active)`, ms: 1 + Math.floor(r * 4) }),
+    },
+    "auth-gw": {
+      ERROR: (k, r) => { const ms = 2000 + Math.floor(r * 6); return { msg: `introspect deadline exceeded: idp.internal ${ms}ms`, ms, status: 503, etype: "DeadlineExceeded", route: "/oauth/introspect", method: "POST" }; },
+      WARN: (k, r) => ({ msg: `jwks refresh timeout, serving cached keyset age ${300 + Math.floor(r * 900)}s`, ms: 1000 + Math.floor(r * 20), status: 200, route: "/oauth/introspect", method: "POST" }),
+      INFO: (k, r) => ({ msg: `token cache hit after idp timeout, kid=${hex(k, 9, 4)}`, ms: 2 + Math.floor(r * 7), status: 200, route: "/oauth/introspect", method: "POST" }),
+    },
+    "fx-quoter": {
+      ERROR: (k, r) => { const ms = 1200 + Math.floor(r * 30); return { msg: `quote GBP/EUR deadline exceeded, provider ecb-mirror ${ms}ms`, ms, status: 504, etype: "QuoteTimeout", route: "/quote", method: "GET" }; },
+      WARN: (k, r) => ({ msg: `rate EUR/PLN stale ${31 + Math.floor(r * 40)}s > 30s after upstream timeout`, ms: 800 + Math.floor(r * 300), status: 200, route: "/quote", method: "GET" }),
+      INFO: (k, r) => ({ msg: `provider failover ecb-mirror -> bank-feed after timeout`, ms: 300 + Math.floor(r * 200), status: 200, route: "/quote", method: "GET" }),
+    },
+  };
+  // matches per second: slow swell plus two past incident spikes
+  const lam = (tau) => 1.25 * (1 + .28 * Math.sin(tau / 210) + .12 * Math.sin(tau / 47 + 1))
+    + 3.6 * Math.exp(-(((tau + 1450) / 80) ** 2)) + 1.4 * Math.exp(-(((tau + 2920) / 60) ** 2));
+  function makeRow(k, tau) {
+    const heat = Math.min(1, Math.max(0, (lam(tau) - 2) / 3));
+    const svc = pick(hx(k, 1), SVC);
+    const lvl = pick(hx(k, 2), [["ERROR", .17 + .3 * heat], ["WARN", .52], ["INFO", 1]]);
+    const b = T[svc][lvl](k, hx(k, 11));
+    const si = SVCN.indexOf(svc), pi = Math.floor(hx(k, 6) * 3);
+    return { k, tau, svc, lvl, ...b,
+      zone: "eu-west-2" + pick(hx(k, 7), [["a", .36], ["b", .41], ["c", 1]]),
+      pod: `${svc}-${hex(si, 20, 6)}-${b32(si * 3 + pi, 40, 5)}`, node: `ip-10-42-${7 + pi}-${30 + Math.floor(hx(si * 3 + pi, 50) * 200)}`,
+      trace: hex(k, 60, 16), span: hex(k, 80, 16), id: "01JF7Q" + b32(k, 90, 8).toUpperCase() };
+  }
+  const R = viz.seeded(7), rows = [];
+  let genTau = -3720;
+  function extend(to) { while (genTau < to) { genTau += -Math.log(1 - R()) / lam(genTau); rows.push(makeRow(rows.length, genTau)); } }
+
+  // ---------- facets ----------
+  const FACETS = [
+    { key: "level", title: "Level", f: (r) => r.lvl.toLowerCase(), extra: [["debug", 2913, false]], order: ["error", "warn", "info"] },
+    { key: "service", title: "Service", f: (r) => r.svc },
+    { key: "http.status", title: "Http.status", f: (r) => r.status ? String(r.status) : "(none)" },
+    { key: "error.type", title: "Error.type", f: (r) => r.etype, skip: (r) => !r.etype },
+    { key: "k8s.zone", title: "K8s.zone", f: (r) => r.zone },
+    { key: "k8s.pod", title: "K8s.pod", f: (r) => r.pod, top: 6 },
+  ];
+  $("facets").insertAdjacentHTML("beforeend", FACETS.map((f, i) => `<div class="facet"><div class="iu-section-head"><span>${f.title}</span><span id="fc-${i}"></span></div><div id="fv-${i}"></div></div>`).join(""));
+  function renderFacets(inRange) {
+    FACETS.forEach((f, i) => {
+      const m = new Map();
+      for (const r of inRange) if (!f.skip?.(r)) { const v = f.f(r); m.set(v, (m.get(v) || 0) + 1); }
+      let items = [...m].map(([v, n]) => [v, n, true]);
+      items.sort(f.order ? (a, b) => f.order.indexOf(a[0]) - f.order.indexOf(b[0]) : (a, b) => b[1] - a[1]);
+      const distinct = items.length;
+      if (f.top) items = items.slice(0, f.top);
+      items.push(...(f.extra ?? []));
+      const max = Math.max(...items.map((x) => x[1]));
+      $("fc-" + i).textContent = f.top ? `top ${f.top} / ${distinct}` : `${distinct + (f.extra?.length ?? 0)}`;
+      $("fv-" + i).innerHTML = `<div class="facet">${items.map(([v, n, on]) =>
+        `<div class="fv${on ? " is-in" : ""}" style="--v:${(n / max).toFixed(3)}"><i class="cb"></i><span class="k">${esc(f.key === "k8s.pod" ? v.slice(0, 11) + "…" + v.slice(-5) : v)}</span><span class="n">${fmtN(n)}</span></div>`).join("")}</div>`;
+    });
+  }
+
+  // ---------- histogram with selected range ----------
+  function histogram(cv, b, sel0, selTau, now) {
+    const g = viz.setup(cv), { ctx, w, h } = g, p = pal(cv);
+    const top = 12, base = h - 15, n = b.counts.length, pitch = w / n;
+    const peak = Math.max(...b.counts), max = Math.ceil(peak / 40) * 40 || 40;
+    const Y = (v) => base - (v / max) * (base - top);
+    for (const v of [max / 2, max]) { const y = viz.snap(g, Y(v)); viz.line(g, 0, y, w, y, p.line); viz.text(g, String(v), 1, y, p.dim, "left", "middle", true); }
+    viz.line(g, 0, viz.snap(g, base), w, viz.snap(g, base), p.faint);
+    for (let i = 0; i < n; i++) {
+      const x = Math.round(i * pitch * g.dpr) / g.dpr, bw = Math.max(g.hair, Math.round((pitch - 1) * g.dpr) / g.dpr);
+      const tot = b.counts[i], er = b.errs[i], inR = i >= sel0;
+      ctx.fillStyle = inR ? p.dim : p.faint; ctx.fillRect(x, Y(tot), bw, base - Y(tot));
+      ctx.fillStyle = inR ? p.hi : p.dim; ctx.fillRect(x, Y(er), bw, base - Y(er));
+    }
+    // x ticks on 10-min wall-clock boundaries
+    for (let i = 0; i < n; i++) {
+      const s = CLK0 + (b.first + i) * 30;
+      if (((s % 600) + 600) % 600 === 0) { const x = viz.snap(g, i * pitch); viz.line(g, x, base + 1, x, base + 4, p.dim); viz.text(g, clock(s).slice(0, 5), x, h - 1, p.dim, "center", "bottom"); }
+    }
+    // incident peak outside the range
+    let pi = 0; for (let i = 0; i < sel0; i++) if (b.counts[i] > b.counts[pi]) pi = i;
+    if (b.counts[pi] > 1.6 * (b.counts.reduce((a, c) => a + c, 0) / n)) {
+      const x = (pi + .5) * pitch, y = Y(b.counts[pi]);
+      const lbl = `peak ${b.counts[pi]} · ${clock(CLK0 + (b.first + pi) * 30).slice(0, 5)}`, tw = ctx.measureText(lbl.toUpperCase()).width;
+      const right = x + 12 + tw < sel0 * pitch - 70, d = right ? 1 : -1;
+      viz.line(g, x, y - 2, x + 10 * d, top - 6, p.dim); viz.text(g, lbl, x + 12 * d, top - 6, p.ink, right ? "left" : "right", "middle", true);
+    }
+    // range brackets
+    const x0 = viz.snap(g, sel0 * pitch - .5), x1 = viz.snap(g, w - g.hair);
+    viz.line(g, x0, 0, x0, base, p.hi); viz.line(g, x1, 0, x1, base, p.hi);
+    viz.line(g, x0, viz.snap(g, 0), x0 + 6, viz.snap(g, 0), p.hi); viz.line(g, x1 - 6, viz.snap(g, 0), x1, viz.snap(g, 0), p.hi);
+    ctx.fillStyle = p.hi; ctx.fillRect(x0 - 1.5, base / 2 - 5, 3, 10); ctx.fillRect(x1 - 2.5, base / 2 - 5, 3, 10);
+    viz.text(g, clock(CLK0 + (b.first + sel0) * 30), x0 + 6, 6, p.ink, "left", "middle", true);
+    viz.text(g, "now", x1 - 8, 6, p.ink, "right", "middle", true);
+    // selected event
+    if (selTau != null) {
+      const x = viz.snap(g, ((selTau / 30) - b.first) * pitch);
+      if (x > x0 + 2) { viz.line(g, x, 14, x, base, p.ink, true); viz.text(g, "sel", x - 3, 21, p.ink, "right", "middle", true); }
+    }
+  }
+
+  // ---------- trace waterfall for the selected event ----------
+  function traceOf(r) {
+    const q = (s, lo, hi) => lo + Math.floor(hx(r.k, s) * (hi - lo));
+    const a = r.svc === "auth-gw" ? r.ms : q(1, 24, 60);
+    const f = r.svc === "fx-quoter" ? r.ms : q(2, 12, 30);
+    const s1 = 8 + a, s2 = s1 + f + 4, d1 = 1500, x2 = s2 + d1 + 8;
+    const pg = r.svc === "pg-bouncer" ? r.ms : r.svc === "settle-worker" ? Math.min(r.ms - 30, q(3, 900, 1400)) : q(3, 200, 1300);
+    const cw = r.svc === "settle-worker" ? r.ms : pg + q(4, 40, 160);
+    const call2 = r.svc === "ledger-api" ? r.ms - s2 - d1 - 30 : cw + 24;
+    const D = x2 + call2 + 14;
+    const sp = [
+      { svc: "ledger-api", op: r.method && r.svc === "ledger-api" ? `${r.method} ${r.route}` : "POST /v2/transfers", s: 0, e: D, d: 0 },
+      { svc: "auth-gw", op: "introspect", s: 4, e: 4 + a, d: 1 },
+      { svc: "fx-quoter", op: "quote GBP/EUR", s: s1, e: s1 + f, d: 1 },
+      { svc: "ledger-api", op: "rpc settle #1", s: s2, e: s2 + d1, d: 1, cut: true },
+      { svc: "ledger-api", op: "rpc settle #2", s: x2, e: x2 + call2, d: 1 },
+      { svc: "settle-worker", op: "commit batch", s: x2 + 10, e: x2 + 10 + cw, d: 2 },
+      { svc: "pg-bouncer", op: "acquire conn", s: x2 + 14, e: x2 + 14 + pg, d: 3 },
+      { svc: "ledger-api", op: "db.rollback", s: D - 9, e: D - 2, d: 1 },
+    ];
+    const hot = { "ledger-api": 4, "auth-gw": 1, "fx-quoter": 2, "settle-worker": 5, "pg-bouncer": 6 }[r.svc];
+    return { sp, D, hot };
+  }
+  function waterfall(cv, tr) {
+    const g = viz.setup(cv), { ctx, w, h } = g, p = pal(cv);
+    const lw = 150, x0 = lw + 4, x1 = w - 2, top = 16, rh = (h - top) / tr.sp.length, X = (ms) => x0 + (ms / tr.D) * (x1 - x0);
+    const step = tr.D > 4000 ? 2000 : 1000;
+    for (let ms = 0; ms <= tr.D; ms += step) {
+      const x = viz.snap(g, X(ms));
+      viz.line(g, x, 10, x, h, p.line, true);
+      viz.text(g, ms ? `${ms / 1000}s` : "0", x, 5, p.dim, ms ? "center" : "left");
+    }
+    ctx.font = `9px ${p.mono}`; ctx.textBaseline = "middle";
+    tr.sp.forEach((s, i) => {
+      const y = top + i * rh + rh / 2, isHot = i === tr.hot;
+      ctx.textAlign = "left";
+      ctx.fillStyle = p.dim; ctx.fillText(s.svc.split("-")[0], 2 + s.d * 5, y);
+      const sw = ctx.measureText(s.svc.split("-")[0] + " ").width;
+      let op = s.op; const room = lw - 4 - s.d * 5 - sw;
+      while (op.length > 2 && ctx.measureText(op).width > room) op = op.slice(0, -2) + "…";
+      ctx.fillStyle = isHot ? p.hi : p.ink; ctx.fillText(op, 2 + s.d * 5 + sw, y);
+      const bx = X(s.s), bw = Math.max(1, X(s.e) - bx);
+      ctx.fillStyle = isHot ? p.accent : s.d === 0 ? p.faint : p.dim; ctx.fillRect(bx, y - 2.5, bw, 5);
+      if (s.cut) { ctx.fillStyle = p.bg; for (let k = bx + 3; k < bx + bw - 1; k += 3) ctx.fillRect(k, y - 2.5, 1, 5); }
+      if (isHot || s.cut) {
+        const lbl = s.cut ? "timeout" : `${fmtN(s.e - s.s)} ms`, tw = ctx.measureText(lbl.toUpperCase()).width;
+        const after = bx + bw + 4 + tw < x1, before = bx - 4 - tw > x0;
+        if (after || before) viz.text(g, lbl, after ? bx + bw + 4 : bx - 4, y, isHot ? p.hi : p.dim, after ? "left" : "right", "middle", !after);
+      }
+    });
+  }
+
+  // ---------- event drawer ----------
+  function jsonLines(r) {
+    const iso = `2026-12-17T${clock(CLK0 + r.tau, true)}Z`;
+    const S = (v) => `<span class="s">"${esc(v)}"</span>`, N = (v) => `<span class="n">${v}</span>`;
+    const L = [["{"], ['  "@timestamp"', S(iso)], ['  "level"', S(r.lvl.toLowerCase())], ['  "service"', S(r.svc)], ['  "message"', S(r.msg)]];
+    const block = (name, kv) => { L.push([`  "${name}"`, '<span class="p">{</span>']); kv.forEach(([k, v], i) => L.push([`    "${k}"`, v + (i < kv.length - 1 ? '<span class="p">,</span>' : "")])); L.push(['  }']); };
+    if (r.route) block("http", [["method", S(r.method)], ["route", S(r.route)], ["status", N(r.status)], ["duration_ms", N(r.ms)]]);
+    else if (r.svc === "settle-worker") block("db", [["table", S("ledger_entries")], ["batch", N(88000 + (r.k % 900))], ["lock_wait_ms", N(r.ms)], ["isolation", S("serializable")]]);
+    else block("pool", [["name", S("ledger_rw")], ["size", N(64)], ["waiters", N(3 + Math.floor(hx(r.k, 5) * 22))], ["wait_ms", N(r.ms)]]);
+    block("trace", [["trace_id", S(r.trace)], ["span_id", S(r.span)]]);
+    block("k8s", [["pod", S(r.pod)], ["node", S(r.node)], ["zone", S(r.zone)]]);
+    if (r.etype) block("error", [["type", S(r.etype)], ["retryable", N(r.etype !== "LockTimeout")], ["attempt", N(r.svc === "ledger-api" ? 2 : 1)]]);
+    else block("ctx", [["attempt", N(r.svc === "ledger-api" ? 2 : 1)], ["budget_ms", N(r.svc === "ledger-api" ? 1500 : 1000)]]);
+    L.push(["}"]);
+    let nf = 0;
+    const html = L.map((l, i) => {
+      let body;
+      if (l.length === 1) body = `<span class="p">${l[0]}</span>`;
+      else { const last = i === L.length - 2 || L[i + 1][0].trim() === "}"; nf += l[1].includes('class="p">{') ? 0 : 1;
+        body = `<span class="k">${l[0]}</span><span class="p">: </span>${l[1]}${!l[1].includes("{") && !last && !l[0].startsWith("    ") ? '<span class="p">,</span>' : ""}`; }
+      if (l.length === 1 && l[0] === "  }" && L[i + 1]?.[0] !== "}") body += '<span class="p">,</span>';
+      return `<div><span class="ln">${pad(i + 1)}</span><span>${body}</span></div>`;
+    }).join("");
+    return { html, nf };
+  }
+  let shownSel = -1;
+  function renderDrawer(r, errIdx, errTot) {
+    $("ev-pos").textContent = `err ${errIdx}/${errTot} ▴▾`;
+    if (r.k === shownSel) return;
+    shownSel = r.k;
+    $("ev-id").textContent = r.id;
+    $("ev-lvl").innerHTML = r.lvl === "ERROR" ? "ERR" : r.lvl;
+    $("ev-st").innerHTML = r.status ? String(r.status) : '<span class="lo">-</span>';
+    $("ev-ms").innerHTML = `${fmtN(r.ms)}<span class="unit">ms</span>`;
+    const j = jsonLines(r); $("json").innerHTML = j.html; $("ev-nf").textContent = `${j.nf} fields`;
+    const tr = traceOf(r);
+    $("tr-id").textContent = r.trace.slice(0, 8) + "…";
+    $("tr-meta").textContent = `${tr.sp.length} spans · ${(tr.D / 1000).toFixed(2)} s`;
+    waterfall($("wf"), tr);
+  }
+
+  // ---------- table ----------
+  const ROWH = 15;
+  let VIS = 0, nNow = 0, arrivedAt = -1, selK = -1;
+  const LV = { ERROR: "err", WARN: "wrn", INFO: "inf" };
+  function renderTable(list) {
+    $("rows-in").innerHTML = list.map((r) =>
+      `<div class="tr lv-${r.lvl}${r.k === selK ? " is-sel" : ""}"><span class="t">${clock(CLK0 + r.tau, true)}</span><span class="l">${LV[r.lvl]}</span><span class="sv">${r.svc}</span><span class="m">${esc(r.msg)}</span><span class="ms">${fmtN(r.ms)}</span></div>`).join("");
+  }
+
+  let t0 = null, lastNow = 0;
+  document.fonts.ready.then(() => { shownSel = -1; if (t0 !== null) update(lastNow); });
+  function update(now) {
+    lastNow = now;
+    const first = Math.floor(now / 30) - 119, sel0 = 90, rangeStart = (first + sel0) * 30;
+    const counts = new Array(120).fill(0), errs = new Array(120).fill(0), inRange = [];
+    let errTot = 0;
+    for (let i = 0; i < nNow; i++) {
+      const r = rows[i], j = Math.floor(r.tau / 30) - first;
+      if (j < 0) continue;
+      counts[j]++; if (r.lvl === "ERROR") errs[j]++;
+      if (r.tau >= rangeStart) { inRange.push(r); if (r.lvl === "ERROR") errTot++; }
+    }
+    // table: last VIS+1 rows; follow errors: keep the selection until it nears the top, then jump to the newest error
+    const list = rows.slice(Math.max(0, nNow - VIS - 1), nNow);
+    const pos = list.findIndex((r) => r.k === selK);
+    if (pos < 4) {
+      const cand = list.slice(0, Math.max(5, list.length - 3)).filter((r, i) => i >= 4 && r.lvl === "ERROR");
+      const pickR = selK < 0 ? cand.reduce((b, r) => Math.abs(list.indexOf(r) - list.length * .62) < Math.abs(list.indexOf(b) - list.length * .62) ? r : b, cand[0]) : cand[cand.length - 1];
+      if (pickR) selK = pickR.k;
+    }
+    renderTable(list);
+    const sel = rows[selK];
+    histogram($("hist"), { counts, errs, first }, sel0, sel?.tau, now);
+    $("h-meta").textContent = `range ${clock(CLK0 + rangeStart)} → now · ${fmtN(inRange.length)}`;
+    const recent = rows.slice(0, nNow).filter((r) => r.tau > now - 30).length;
+    $("m-match").innerHTML = fmtN(inRange.length);
+    $("m-rate").innerHTML = `${(recent / 30).toFixed(2).slice(0, -1)}<span class="lo">${(recent / 30).toFixed(2).slice(-1)}</span><span class="unit">/s</span>`;
+    $("m-err").innerHTML = `${errTot}<span class="lo"> ${(100 * errTot / Math.max(1, inRange.length)).toFixed(1)}%</span>`;
+    const ms = inRange.map((r) => r.ms).sort((a, b) => a - b);
+    $("m-p99").innerHTML = `${fmtN(ms[Math.floor(ms.length * .99)] ?? 0)}<span class="unit">ms</span>`;
+    renderFacets(inRange);
+    if (sel) {
+      const errs2 = inRange.filter((r) => r.lvl === "ERROR");
+      renderDrawer(sel, errs2.findIndex((r) => r.k === selK) + 1, errs2.length);
+    }
+    $("f-rows").textContent = `${fmtN(Math.max(1, inRange.length - VIS + 1))}-${fmtN(inRange.length)} / ${fmtN(inRange.length)}`.padEnd(19, "\u00a0");
+  }
+
+  iuLoop((frame, t) => {
+    if (t0 === null) {
+      t0 = t;
+      VIS = Math.floor($("rows").clientHeight / ROWH);
+    }
+    const now = t - t0;
+    extend(now + 2);
+    let n = nNow; while (n < rows.length && rows[n].tau <= now) n++;
+    if (n !== nNow) { const first = nNow === 0; nNow = n; arrivedAt = first ? -1 : t; update(now); }
+    const p = arrivedAt < 0 ? 1 : Math.min(1, (t - arrivedAt) / .16), e = 1 - (1 - p) * (1 - p);
+    $("rows-in").style.transform = `translateY(${((1 - e) * ROWH).toFixed(2)}px)`;
+    const last = rows[nNow - 1];
+    $("m-lag").textContent = `last +${(now - last.tau).toFixed(1)} s`;
+    $("f-clock").textContent = clock(CLK0 + now);
+  });
+</script>
+</body>
+</html>
