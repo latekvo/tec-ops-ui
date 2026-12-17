@@ -26,7 +26,7 @@ for (const fps of RATES) {
   await page.goto(`file://${ROOT}/gallery/designs/${slug}.html?capture${theme ? `&theme=${theme}` : ""}`);
   await page.evaluate(() => document.fonts.ready);
   for (let i = 0; i < Number(seconds) * fps; i++) {
-    await page.clock.runFor(1000 / fps);
+    await page.clock.runFor(Math.round(((i + 1) * 1000) / fps) - Math.round((i * 1000) / fps)); // runFor rounds up to whole ms
     await page.evaluate(() => window.iuStep());
   }
   await page.screenshot({ path: path.join(dir, `${fps}.png`) });
