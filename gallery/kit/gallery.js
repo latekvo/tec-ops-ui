@@ -2,7 +2,8 @@
 // ?theme=paper|phosphor applies a kit theme. iuLoop(draw) calls draw(frame, seconds) at up to 30 fps,
 // paused while the artboard is off screen and slowed when the gallery canvas is zoomed out, so time motion
 // by seconds, never by frame. Inside draw, iuEvery(s) counts the multiples of s seconds crossed since the
-// previous draw (1 on the first draw): \`if (iuEvery(0.2))\` runs five times a second at any frame rate.
+// previous draw (1 on the first draw; a gap over 0.25 s, e.g. while off screen, counts as 0.25 s):
+// `if (iuEvery(0.2))` runs five times a second at any frame rate.
 // With ?capture, nothing runs on its own: the recorder calls iuStep() once per frame.
 (() => {
   const q = new URLSearchParams(location.search), theme = q.get("theme");
@@ -15,7 +16,7 @@
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(document.body);
 
   let cur = -Infinity, prev = -Infinity;
-  window.iuEvery = (s) => (prev === -Infinity ? 1 : Math.floor(cur / s) - Math.floor(prev / s));
+  window.iuEvery = (s) => (prev === -Infinity ? 1 : Math.floor(cur / s) - Math.floor(Math.max(prev, cur - 0.25) / s));
 
   window.iuLoop = (draw) => {
     let frame = 0, last = 0;

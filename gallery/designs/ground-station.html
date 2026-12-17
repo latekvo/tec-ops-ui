@@ -445,7 +445,7 @@
     polar($("a-polar"), t, bore);
     if (iuEvery(0.2)) gantt($("p-gantt"), t);
 
-    if (iuEvery(0.2)) { for (let n = Math.min(40, iuEvery(0.2)); n > 0; n--) wfRows.unshift(wfRow(dop, snr)); wfRows.length = 40; waterfall($("l-wfall"), wfRows); }
+    if (iuEvery(0.2)) { for (let n = iuEvery(0.2); n > 0; n--) wfRows.unshift(wfRow(dop, snr)); wfRows.length = 40; waterfall($("l-wfall"), wfRows); }
     viz.linePlot($("l-dplot"), [passCurve], { min: -190, max: 190, refLines: [{ value: 0 }], playhead: (t - AOS) / (LOS - AOS) });
     for (let n = iuEvery(1 / 30); n > 0; n--) { ebHist.push(clamp(ebn0 / 14)); ebHist.shift(); }
     viz.linePlot($("l-ebplot"), [ebHist], { min: 0, max: 1, fill: true, refLines: [{ value: 4.5 / 14, label: "min 4.5" }] });
