@@ -1,6 +1,6 @@
 // Records every gallery artboard as a 50 fps GIF (the fastest delay browsers honour) into gifs/.
-// A fake clock advances 20 ms per frame and the page draws exactly once per step (gallery.js ?capture),
-// so frames never drop or repeat. Needs Google Chrome and ffmpeg.
+// A paused fake clock advances exactly 20 ms per frame and the page draws once per step (gallery.js ?capture),
+// so frames never drop or repeat and play back at real speed. Needs Google Chrome and ffmpeg.
 //   node tools/capture.mjs              all artboards
 //   node tools/capture.mjs icu-monitor  only those slugs (any theme)
 import { chromium } from "playwright";
@@ -29,16 +29,22 @@ async function record(b) {
   const page = await browser.newPage({ viewport: { width: b.w, height: b.h }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.clock.install({ time: new Date("2026-12-17T14:07:00+01:00") });
+  const start = new Date("2026-12-17T14:07:00+01:00");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start); // an installed clock otherwise keeps running while screenshots are taken
   const url = `file://${ROOT}/gallery/designs/${b.slug}.html?capture${b.theme ? `&theme=${b.theme}` : ""}`;
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
   const step = async () => { await page.clock.runFor(STEP); await page.evaluate(() => window.iuStep()); };
   for (let i = 0; i < WARMUP_SECONDS * FPS; i++) await step();
+  const now = () => page.evaluate(() => performance.now());
+  const t0 = await now();
   for (let i = 0; i < SECONDS * FPS; i++) {
     await step();
     await page.screenshot({ path: path.join(dir, `${String(i).padStart(4, "0")}.png`) });
   }
+  const recorded = (await now()) - t0;
+  if (Math.abs(recorded - SECONDS * 1000) > 1) errors.push(`clock advanced ${recorded} ms over ${SECONDS * 1000} ms of frames`);
   await page.close();
   const out = path.join(ROOT, "gifs", `${b.name}.gif`);
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(FPS), "-i", path.join(dir, "%04d.png"),
