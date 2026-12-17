@@ -22,7 +22,7 @@ for (const fps of RATES) {
   page.on("pageerror", (e) => errors.push(`${fps} fps: ${e.message}`));
   const start = new Date("2026-12-17T14:07:00+01:00");
   await page.clock.install({ time: start });
-  await page.clock.pauseAt(start);
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
   await page.goto(`file://${ROOT}/gallery/designs/${slug}.html?capture${theme ? `&theme=${theme}` : ""}`);
   await page.evaluate(() => document.fonts.ready);
   for (let i = 0; i < Number(seconds) * fps; i++) {

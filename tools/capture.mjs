@@ -31,7 +31,8 @@ async function record(b) {
   page.on("pageerror", (e) => errors.push(e.message));
   const start = new Date("2026-12-17T14:07:00+01:00");
   await page.clock.install({ time: start });
-  await page.clock.pauseAt(start); // an installed clock otherwise keeps running while screenshots are taken
+  // an installed clock keeps running while screenshots are taken; pause it a moment later (pauseAt can't go back)
+  await page.clock.pauseAt(new Date(start.getTime() + 1000));
   const url = `file://${ROOT}/gallery/designs/${b.slug}.html?capture${b.theme ? `&theme=${b.theme}` : ""}`;
   await page.goto(url);
   await page.evaluate(() => document.fonts.ready);
