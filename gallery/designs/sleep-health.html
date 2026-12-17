@@ -209,7 +209,7 @@
     viz.linePlot($("hrv"), [hrv], { ...opts, min: 15, max: 95, yTicks: [30, 80], refLines: [{ value: 58 }] });
     $("cur").textContent = `${clock(m)} · ${NAMES[sg.s]} · ${Math.round(hr[m])} bpm · ${Math.round(hrv[m])} ms`;
     const th = document.body.dataset.theme ?? "";
-    if (frame % 6 === 0 && th !== lastTheme) { lastTheme = th; drawWeek(); }
+    if (iuEvery(0.2) && th !== lastTheme) { lastTheme = th; drawWeek(); }
   });
   document.fonts.ready.then(drawWeek);
 </script>
