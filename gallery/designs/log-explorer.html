@@ -424,7 +424,7 @@
     const now = t - t0;
     extend(now + 2);
     let n = nNow; while (n < rows.length && rows[n].tau <= now) n++;
-    if (n !== nNow) { const first = nNow === 0; nNow = n; arrivedAt = first ? -1 : t; update(now); }
+    if (n !== nNow) { const first = nNow === 0; nNow = n; arrivedAt = first ? -1 : t0 + rows[n - 1].tau; update(now); }
     const p = arrivedAt < 0 ? 1 : Math.min(1, (t - arrivedAt) / .16), e = 1 - (1 - p) * (1 - p);
     $("rows-in").style.transform = `translateY(${((1 - e) * ROWH).toFixed(2)}px)`;
     const last = rows[nNow - 1];

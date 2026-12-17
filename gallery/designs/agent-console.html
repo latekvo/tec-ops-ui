@@ -371,7 +371,7 @@ const resized = (id) => { const c = $(id), k = c.clientWidth + "x" + c.clientHei
 for (const a of agents) a.rate = rateOf(a, simMs / 1000);
 renderAgents(); renderTerm(true); renderQueue(); renderSpend(1390);
 iuLoop((frame, t) => {
-  const dt = lastNow == null ? 0 : Math.min(100, (t - lastNow) * 1000);
+  const dt = lastNow == null ? 0 : Math.min(250, (t - lastNow) * 1000);
   lastNow = t; simMs += dt;
   const ts = simMs / 1000;
   let total = 0;
@@ -379,7 +379,7 @@ iuLoop((frame, t) => {
     a.rate = rateOf(a, ts); total += a.rate;
     a.tok += (a.rate * 1000 / 60) * (dt / 1000);
     if (a.state !== "IDLE") a.el += dt / 1000;
-    if (ACTIVE.has(a.state) && R() < 0.004) a.ctx = a.ctx >= 92 ? 38 : a.ctx + 1; // compaction at 92%
+    if (ACTIVE.has(a.state) && R() < 1 - 0.996 ** (dt * 0.03)) a.ctx = a.ctx >= 92 ? 38 : a.ctx + 1; // compaction at 92%
   }
   spend += total * 1000 * (dt / 60000) * 0.73e-6 * 1000 / 1000;
 
@@ -396,14 +396,14 @@ iuLoop((frame, t) => {
   if (slot !== lastSample) { lastSample = slot; burn.shift(); unc.shift(); burn.push(total); unc.push(total * 0.28); }
   burn[119] = total; unc[119] = total * (0.26 + 0.03 * Math.sin(ts / 3));
 
-  if (frame % 12 === 0 && R() < 0.75) { pushTerm(); if (SCRIPT[(si - 1) % SCRIPT.length][0] === ">") tools++; if (SCRIPT[(si - 1) % SCRIPT.length][0] === "+") adds++; }
+  for (let n = iuEvery(0.4); n > 0; n--) if (R() < 0.75) { pushTerm(); if (SCRIPT[(si - 1) % SCRIPT.length][0] === ">") tools++; if (SCRIPT[(si - 1) % SCRIPT.length][0] === "+") adds++; }
   // DOM first, then canvases that measure it
-  if (frame % 5 === 0) renderAgents();
-  if (frame % 3 === 0) renderTerm(Math.floor(frame / 15) % 2 === 0);
-  if (frame % 15 === 0) { renderQueue(); renderSpend(total); }
-  if (frame % 3 === 0 || resized("cvSpark")) drawSpark();
-  if (frame % 6 === 0 || resized("cvHeat")) drawHeat();
-  if (frame % 6 === 0 || resized("cvBurn")) drawBurn();
+  if (iuEvery(1 / 6)) renderAgents();
+  if (iuEvery(0.1)) renderTerm(Math.floor(t * 2) % 2 === 0);
+  if (iuEvery(0.5)) { renderQueue(); renderSpend(total); }
+  if (iuEvery(0.1) || resized("cvSpark")) drawSpark();
+  if (iuEvery(0.2) || resized("cvHeat")) drawHeat();
+  if (iuEvery(0.2) || resized("cvBurn")) drawBurn();
 
   const run = agents.filter((a) => ACTIVE.has(a.state)).length, wait = agents.filter((a) => a.state === "WAIT CI" || a.state === "REVIEW").length, idle = agents.filter((a) => a.state === "IDLE").length;
   $("mRun").innerHTML = `${run}<span class="lo">/24</span>`;
