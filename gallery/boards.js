@@ -2,11 +2,11 @@
 // Read by index.html and tools/capture.mjs.
 var GROUPS = [
   ["Workstations", "1440 × 900", [
+    ["uav-workstation", 1440, 900, "UAV control station"],
     ["ground-station", 1440, 900, "Ground station"],
     ["market-terminal", 1440, 900, "Market terminal"],
     ["agent-console", 1440, 900, "Agent swarm console"],
     ["icu-monitor", 1440, 900, "ICU monitor"],
-    ["uav-workstation", 1440, 900, "UAV control station"],
   ]],
   ["Tools", "1194 × 834", [
     ["weather-sounding", 1194, 834, "Weather sounding"],

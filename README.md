@@ -13,11 +13,11 @@ A dense black instrument-panel UI style: hairlines, small uppercase mono labels,
 
 ## Workstations
 
+![UAV control station](gifs/uav-workstation.gif)
 ![Satellite ground station](gifs/ground-station.gif)
 ![Market terminal](gifs/market-terminal.gif)
 ![Agent swarm console](gifs/agent-console.gif)
 ![ICU monitor](gifs/icu-monitor.gif)
-![UAV control station](gifs/uav-workstation.gif)
 
 ## Tools
 
