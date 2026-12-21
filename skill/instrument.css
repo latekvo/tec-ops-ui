@@ -32,6 +32,11 @@
   --bg: #ecebe6; --panel: #f4f3ef; --raise: #e4e3de;
   --line: #d2d1cb; --line-hi: #a5a49e; --faint: #bdbcb6; --dim: #6b6b6b; --ink: #2a2a2a; --hi: #000;
 }
+.iu[data-theme="night"] {
+  --panel: #050100; --raise: #160302;
+  --line: #300603; --line-hi: #460805; --faint: #500a06; --dim: #800f09; --ink: #b2150c; --hi: #e81c10;
+  --accent: #e4d8d4; --on-accent: #000;
+}
 
 .iu {
   background: var(--bg); color: var(--ink);

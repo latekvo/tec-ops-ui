@@ -48,4 +48,6 @@ Same designs, other tokens.
 ![ICU monitor, paper](gifs/icu-monitor-paper.gif)
 ![Market terminal, phosphor](gifs/market-terminal-phosphor.gif)
 ![Weather, paper](gifs/weather-sounding-paper.gif)
+![UAV control station, night](gifs/uav-workstation-night.gif)
 <img src="gifs/transit-board-paper.gif" width="24%" alt="Departures, paper">
+<img src="gifs/watch-chrono-night.gif" alt="Chrono, night">

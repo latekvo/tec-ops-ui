@@ -29,5 +29,7 @@ var GROUPS = [
     ["market-terminal", 1440, 900, "Market terminal · phosphor", "phosphor"],
     ["transit-board", 390, 844, "Departures · paper", "paper"],
     ["weather-sounding", 1194, 834, "Weather · paper", "paper"],
+    ["uav-workstation", 1440, 900, "UAV control station · night", "night"],
+    ["watch-chrono", 198, 242, "Chrono · night", "night"],
   ]],
 ];

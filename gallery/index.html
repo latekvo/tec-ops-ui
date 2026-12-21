@@ -9,6 +9,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { --stage: #0c0c0c; --dot: #1f1f1f; background: var(--stage); }
   body[data-theme="paper"] { --stage: #d9d8d2; --dot: #c4c3bd; }
+  body[data-theme="night"] { --stage: #0c0100; --dot: #240403; }
   #stage {
     position: fixed; inset: 0; cursor: grab; touch-action: none;
     background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 24px 24px;
@@ -30,7 +31,7 @@
 
   #hud { position: fixed; left: 16px; top: 16px; display: flex; align-items: center; gap: 14px; padding: 8px 12px; background: var(--bg); border: 1px solid var(--line); }
   #hud .title { color: var(--hi); text-transform: uppercase; white-space: nowrap; }
-  #hud .iu-seg { width: 240px; }
+  #hud .iu-seg { width: 320px; }
   #zoom { width: 44px; text-align: right; color: var(--hi); }
   #hint { position: fixed; left: 16px; bottom: 14px; color: var(--dim); text-transform: uppercase; }
 </style>
@@ -43,7 +44,7 @@
   <span id="zoom">100%</span>
   <button class="iu-btn" id="fit">Fit</button>
   <button class="iu-btn" id="one">100%</button>
-  <div class="iu-seg" id="themes"><button class="is-on" data-t="">Dark</button><button data-t="paper">Paper</button><button data-t="phosphor">Phosphor</button></div>
+  <div class="iu-seg" id="themes"><button class="is-on" data-t="">Dark</button><button data-t="paper">Paper</button><button data-t="phosphor">Phosphor</button><button data-t="night">Night</button></div>
 </div>
 <div id="hint">Drag or scroll to pan · pinch or ⌘ scroll to zoom · double-click an artboard to use it · double-click the background to leave</div>
 

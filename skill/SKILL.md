@@ -36,7 +36,7 @@ Panes sit in an `.iu-dock` grid; each `.iu-pane` has an `.iu-body` holding one `
 - **Terse copy.** `Trk corr 0.94`, `LOS in 05:12`, `6/6 online · 1 late`. Sentence-free.
 
 ## Theming
-Everything visual is a token at the top of `instrument.css` (`--bg`, `--ink`, `--dim`, `--faint`, `--line`, `--accent`, fonts, sizes). Override on `.iu` or add a `[data-theme]` block; `phosphor` (green accent) and `paper` (light) are included. Outside the web, port the tokens and anatomy as-is.
+Everything visual is a token at the top of `instrument.css` (`--bg`, `--ink`, `--dim`, `--faint`, `--line`, `--accent`, fonts, sizes). Override on `.iu` or add a `[data-theme]` block; `phosphor` (green accent), `paper` (light) and `night` (red) are included. Outside the web, port the tokens and anatomy as-is.
 
 ## Check
 Render it and look at it next to `demo.png`: black dominates, red appears in only a few small spots, every number is light sans with a dim unit, and nothing is rounded or shadowed.
