@@ -1,5 +1,5 @@
 // Artboards on the canvas: [slug, width, height, title, theme pinned for this tile (optional)].
-// Read by index.html and tools/capture.mjs.
+// Read by index.html, present.html and the tools/ scripts.
 var GROUPS = [
   ["Workstations", "1440 × 900", [
     ["uav-workstation", 1440, 900, "UAV control station"],
