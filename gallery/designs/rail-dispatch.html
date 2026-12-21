@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rail dispatch</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 600px minmax(0, 1fr) 404px; grid-template-rows: 418px 164px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  body > .iu-panel { min-height: 0; overflow: hidden; }
+  #tg { grid-column: 1 / 3; grid-row: 1 / 3; }
+  #trn { grid-column: 3; grid-row: 1; }
+  #cfl { grid-column: 3; grid-row: 2 / 4; }
+  #ixl { grid-column: 1; grid-row: 3; }
+  #sdp { grid-column: 2; grid-row: 3; }
+  .iu-table td { padding-top: 0; padding-bottom: 0; line-height: 14px; }
+  .iu-table td.d { color: var(--dim); }
+  .iu-table td.h { color: var(--hi); }
+  .iu-table tr.is-on td { color: var(--accent); }
+  .iu-table tr.is-past td { color: var(--dim); }
+  .iu-log { line-height: 13px; }
+  .cf { display: grid; grid-template-columns: 16px 34px 52px minmax(0, 1fr) 70px 30px; gap: 1px 8px; line-height: 13px; text-transform: uppercase; }
+  .cf > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cf > .d { color: var(--dim); }
+  .cf > .r { text-align: right; }
+  .cf > .is-on { color: var(--accent); }
+  .cf > .past { color: var(--faint); }
+  .op { display: grid; grid-template-columns: 10px minmax(0, 1fr) 34px 38px 64px; gap: 2px 8px; align-items: center; line-height: 13px; text-transform: uppercase; }
+  .op > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op > .s { grid-column: 2 / -1; color: var(--dim); margin-top: -2px; }
+  .op > .r { text-align: right; color: var(--dim); }
+  .op > .is-on { color: var(--accent); }
+  .op > .iu-meter { height: 4px; }
+</style>
+</head>
+<body class="iu">
+
+  <article class="iu-panel" id="tg">
+    <header class="iu-head">Train graph</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Local · 17 Dec</span><span class="iu-num" id="g-clock">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Trains · window</span><span class="iu-num" id="g-trains">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Single line use · 2 h</span><span class="iu-num" id="g-use">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Crossings · ST</span><span class="iu-num" id="g-cross">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Punctual · ≤ 3 min</span><span class="iu-num" id="g-punct">0</span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="g-base"></canvas><canvas id="g-over"></canvas></div>
+    <nav class="iu-ttabs"><button class="is-on">Actual + forecast</button><button>Plan</button><button>Blocking</button><button>Energy</button><span style="margin-left: auto" class="iu-dim">Brightness IC › R › freight · ┄ plan · ··· forecast · ○ crossing · ▨ conflict</span></nav>
+    <dl class="iu-tblock"><div><dt>Line</dt><dd>L41 Velmora C – Kastrel · 66.2 km</dd></div><div><dt>Area</dt><dd>VK-2</dd></div><div><dt>Window</dt><dd>13:25–15:25</dd></div><div><dt>Sheet</dt><dd>1/5</dd></div><div><dt>Id</dt><dd>TG-41</dd></div></dl>
+  </article>
+
+  <article class="iu-panel" id="trn">
+    <header class="iu-head">Trains</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Running</span><span class="iu-num" id="t-run">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Late &gt; 3 min</span><span class="iu-num" id="t-late">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Mean delay · arr</span><span class="iu-num" id="t-mean">0</span></div>
+    </div>
+    <table class="iu-table" id="t-tab"></table>
+    <dl class="iu-tblock"><div><dt>Area</dt><dd>VK-2</dd></div><div><dt>Berth poll</dt><dd>2 s</dd></div><div><dt>Sheet</dt><dd>2/5</dd></div><div><dt>Id</dt><dd>TD-22</dd></div></dl>
+  </article>
+
+  <article class="iu-panel" id="cfl">
+    <header class="iu-head">Conflicts</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Open</span><span class="iu-num" id="c-open">0</span></div>
+      <div class="iu-metric"><span class="iu-label" id="c-inl">C1 in</span><span class="iu-num" id="c-in">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Proposal A</span><span class="iu-num" id="c-cost">0</span></div>
+    </div>
+    <div class="iu-section"><div class="iu-section-head"><span>Detected · 4</span><span>time · place · trains · kind</span></div><div class="cf" id="c-log"></div></div>
+    <div class="iu-section"><div class="iu-section-head"><span>C1 · blocking time · HLM–MRU</span><span id="c-zoomm">km 20–33</span></div><div class="iu-viz" style="--h: 84px"><canvas id="c-zoom"></canvas></div></div>
+    <div class="iu-section"><div class="iu-section-head"><span>Resolution · C1</span><span>Δ min · pax·min</span></div><div class="op" id="c-opt"></div></div>
+    <div class="iu-seg is-ink"><button class="is-on">Apply A</button><button>B</button><button>C</button><button>Manual</button></div>
+    <dl class="iu-tblock"><div><dt>Probe</dt><dd>60 min</dd></div><div><dt>Cycle</dt><dd id="c-cycn">0000 · 5 s</dd></div><div><dt>Sheet</dt><dd>3/5</dd></div><div><dt>Id</dt><dd>CD-3</dd></div></dl>
+  </article>
+
+  <article class="iu-panel" id="ixl">
+    <header class="iu-head">Interlocking</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Routes set</span><span class="iu-num" id="x-routes">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Points · detected</span><span class="iu-num">18<span class="lo">/18</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Sections occ</span><span class="iu-num" id="x-occ">0</span></div>
+      <div class="iu-metric"><span class="iu-label">OCS · 25 kV</span><span class="iu-num" id="x-kv">0</span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="x-map"></canvas></div>
+    <dl class="iu-tblock"><div><dt>Section</dt><dd>Hallom – Pellgate</dd></div><div><dt>Track</dt><dd>Single line</dd></div><div><dt>Telegram</dt><dd>0.4 s</dd></div><div><dt>Sheet</dt><dd>4/5</dd></div><div><dt>Id</dt><dd>IXL-2</dd></div></dl>
+  </article>
+
+  <article class="iu-panel" id="sdp">
+    <header class="iu-head">Speed and distance</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Speed</span><span class="iu-num" id="s-v">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Permitted</span><span class="iu-num" id="s-lim">0</span></div>
+      <div class="iu-metric"><span class="iu-label" id="s-tol">To MRU</span><span class="iu-num" id="s-to">0</span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="s-prof"></canvas></div>
+    <div class="iu-params" id="s-par"></div>
+    <dl class="iu-tblock"><div><dt>Train</dt><dd>IC 613</dd></div><div><dt>Leg</dt><dd>KSL–MRU</dd></div><div><dt>Position</dt><dd id="s-progn">00.000 km</dd></div><div><dt>Sheet</dt><dd>5/5</dd></div><div><dt>Id</dt><dd>ATP-613</dd></div></dl>
+  </article>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const pad = (n, k = 2) => String(Math.floor(n)).padStart(k, "0");
+  const hhmm = (m) => `${pad(((m % 1440) + 1440) % 1440 / 60)}:${pad(((m % 60) + 60) % 60)}`;
+  const num = (v, d, unit = "") => { const s = Math.abs(v).toFixed(d), [i, f] = s.split("."), sg = v < 0 && +s ? "-" : "";
+    return `${sg}${i}${f ? `<span class="lo">.${f}</span>` : ""}${unit ? `<span class="unit">${unit}</span>` : ""}`; };
+  const sgn = (v, d = 0) => `${v >= 0 ? "+" : "-"}${Math.abs(v).toFixed(d)}`;
+  const tok = (name) => getComputedStyle(document.body).getPropertyValue(name).trim();
+  const NUMF = tok("--font-num");
+
+  // ---------- line L41: km from Velmora Central; single line Hallom (20.3) – Pellgate (51.0) ----------
+  const ST = [
+    ["VLC", "Velmora C", 0.0, 6], ["VLE", "Velmora E", 3.6, 2], ["SNJ", "Sennick Jn", 8.9, 4], ["BRV", "Brevin", 14.7, 4],
+    ["HLM", "Hallom", 20.3, 3], ["VSL", "Vessick Lp", 26.4, 2], ["MRU", "Mirau", 32.8, 3], ["KSL", "Kestrin Lp", 38.9, 2],
+    ["ODR", "Odrany", 45.1, 3], ["PLG", "Pellgate", 51.0, 3], ["CRV", "Carvenna", 58.6, 2], ["KST", "Kastrel", 66.2, 4],
+  ].map(([c, n, km, tracks], i) => ({ c, n, km, tracks, i }));
+  const IDX = Object.fromEntries(ST.map((s) => [s.c, s.i]));
+  const KM_END = 66.2;
+  const SINGLE = (seg) => seg >= 4 && seg <= 8; // segment k joins stations k and k+1
+  const LIMIT = [100, 140, 160, 160, 120, 120, 120, 120, 120, 160, 160];
+  const TYPES = { // vmax km/h; pa / pd: minutes lost starting / stopping; dwell min
+    IC: { v: 160, pa: 1.0, pd: 0.7, dwell: 1.0, pax: 412 },
+    R: { v: 120, pa: 0.7, pd: 0.5, dwell: 0.6, pax: 136 },
+    LE: { v: 100, pa: 0.8, pd: 0.6, dwell: 0, pax: 0 },
+    F: { v: 90, pa: 1.8, pd: 1.2, dwell: 0, pax: 0 },
+  };
+  const PRI = { IC: 0, R: 1, LE: 2, F: 3 };
+  const IC_STOPS = ["VLC", "BRV", "MRU", "PLG", "KST"], R_STOPS = ["VLC", "VLE", "SNJ", "BRV", "HLM", "MRU", "ODR", "PLG", "CRV", "KST"];
+  const hm = (h, m) => h * 60 + m;
+  const mk = (id, type, from, to, t0, o = {}) => ({ id, type, from: IDX[from], to: IDX[to], t0, dir: IDX[to] > IDX[from] ? 1 : -1,
+    stops: o.stops ?? (type === "IC" ? IC_STOPS : type === "R" ? R_STOPS : []), delay: o.delay ?? 0, ignore: o.ignore ?? [], pri: o.pri ?? PRI[type], hold: o.hold ?? {} });
+  const TRAINS = [
+    mk("IC612", "IC", "VLC", "KST", hm(12, 42)), mk("IC614", "IC", "VLC", "KST", hm(13, 42), { delay: 1, pri: -1 }), mk("IC616", "IC", "VLC", "KST", hm(14, 42)),
+    mk("IC611", "IC", "KST", "VLC", hm(12, 42)), mk("IC613", "IC", "KST", "VLC", hm(13, 42), { delay: 7 }), mk("IC615", "IC", "KST", "VLC", hm(14, 42)),
+    mk("R3412", "R", "VLC", "KST", hm(12, 57), { delay: 2 }), mk("R3414", "R", "VLC", "KST", hm(13, 57), { delay: 2, ignore: ["IC613"] }), mk("R3416", "R", "VLC", "KST", hm(14, 57)),
+    mk("R3411", "R", "KST", "VLC", hm(12, 14)), mk("R3413", "R", "KST", "VLC", hm(13, 14), { delay: 1 }), mk("R3415", "R", "KST", "VLC", hm(14, 14)), mk("R3417", "R", "KST", "VLC", hm(15, 14)),
+    mk("R3462", "R", "VLC", "HLM", hm(13, 27)), mk("R3464", "R", "VLC", "HLM", hm(14, 27)),
+    mk("R3461", "R", "HLM", "VLC", hm(12, 52)), mk("R3463", "R", "HLM", "VLC", hm(13, 52)), mk("R3465", "R", "HLM", "VLC", hm(14, 52)),
+    mk("GA47712", "F", "SNJ", "KST", hm(12, 50), { delay: 6 }), mk("GA47731", "F", "KST", "SNJ", hm(13, 25), { delay: -4 }),
+    mk("GB52206", "F", "VLC", "KST", hm(14, 50)), mk("GB52219", "F", "KST", "VLC", hm(14, 30)),
+    mk("GC61204", "F", "VLC", "SNJ", hm(13, 35)), mk("GC61209", "F", "VLC", "SNJ", hm(14, 20)), mk("GC61207", "F", "SNJ", "VLC", hm(14, 58), { ignore: ["R3465"] }),
+    mk("0Z18", "LE", "KST", "VLC", hm(15, 0)), mk("5V20", "LE", "VLC", "BRV", hm(13, 12)),
+  ];
+  const BY = Object.fromEntries(TRAINS.map((t) => [t.id, t]));
+  const SEL = "IC613";
+
+  function runTime(tr, seg, stopA, stopB) {
+    const ty = TYPES[tr.type], d = ST[seg + 1].km - ST[seg].km;
+    return d / Math.min(ty.v, LIMIT[seg]) * 60 + (stopA ? ty.pa : 0) + (stopB ? ty.pd : 0);
+  }
+  // Trains are routed one at a time in priority order; each later train waits at the station before any
+  // section an earlier one holds (single line: opposing; everywhere: same-direction headway).
+  function schedule(trains, { plan = false, over = {} } = {}) {
+    const res = ST.slice(1).map(() => []), out = {};
+    const list = trains.map((t) => ({ ...t, ...(over[t.id] ?? {}) })).sort((a, b) => a.pri - b.pri || a.t0 - b.t0);
+    for (const tr of list) {
+      const stops = new Set(tr.stops);
+      let ev, legs;
+      for (let iter = 0; iter < 10; iter++) {
+        ev = []; legs = [];
+        let t = tr.t0 + (plan ? 0 : tr.delay), again = false;
+        for (let i = tr.from; ; i += tr.dir) {
+          const stopA = i === tr.from || stops.has(ST[i].c), arr = t;
+          if (i !== tr.from && stops.has(ST[i].c)) t += TYPES[tr.type].dwell;
+          if (i === tr.to) { ev.push({ i, arr, dep: arr }); break; }
+          const j = i + tr.dir, seg = Math.min(i, j), stopB = j === tr.to || stops.has(ST[j].c), rt = runTime(tr, seg, stopA, stopB);
+          let e = Math.max(t, plan ? 0 : tr.hold[ST[i].c] ?? 0);
+          for (let guard = 0; guard < 60; guard++) {
+            let moved = false;
+            for (const r of res[seg]) {
+              if (!plan && tr.ignore.includes(r.id)) continue;
+              const x = e + rt;
+              if (r.dir !== tr.dir) { if (SINGLE(seg) && e < r.x + 1 && r.e < x + 1) { e = r.x + 1; moved = true; } }
+              else if (!SINGLE(seg)) { if (!(x + 2.5 <= r.x && e + 2.5 <= r.e) && !(e >= r.e + 2.5 - 1e-9 && x >= r.x + 2.5 - 1e-9)) { e = Math.max(r.e + 2.5, r.x + 2.5 - rt); moved = true; } }
+              else if (!(x + .5 <= r.e) && !(e >= r.x + .5 - 1e-9)) { e = r.x + .5; moved = true; }
+            }
+            if (!moved) break;
+          }
+          if (e > t + 1e-9 && !stopA) { stops.add(ST[i].c); again = true; break; }
+          ev.push({ i, arr, dep: e });
+          legs.push({ seg, i, j, e, x: e + rt, stopA, stopB });
+          t = e + rt;
+        }
+        if (!again) break;
+      }
+      for (const l of legs) res[l.seg].push({ id: tr.id, dir: tr.dir, e: l.e, x: l.x });
+      out[tr.id] = makePath(tr, ev, legs, stops);
+    }
+    return out;
+  }
+  // position as a function of time: dwell legs, and runs with linear acceleration / braking at stops
+  function makePath(tr, ev, runs, stops) {
+    const ty = TYPES[tr.type], legs = [];
+    ev.forEach((s, k) => {
+      if (s.dep - s.arr > 1e-6) legs.push({ t0: s.arr, t1: s.dep, k0: ST[s.i].km, k1: ST[s.i].km, dwell: true, i: s.i });
+      const r = runs[k];
+      if (!r) return;
+      const T = r.x - r.e, d = ST[r.j].km - ST[r.i].km;
+      let Ta = r.stopA ? 2 * ty.pa : 0, Td = r.stopB ? 2 * ty.pd : 0;
+      if (Ta + Td > T) { const f = T / (Ta + Td); Ta *= f; Td *= f; }
+      legs.push({ t0: r.e, t1: r.x, k0: ST[r.i].km, k1: ST[r.j].km, d, T, Ta, Td, vc: Math.abs(d) / (T - Ta / 2 - Td / 2), seg: r.seg });
+    });
+    return { tr, ev, legs, stops, t0: legs[0].t0, t1: legs[legs.length - 1].t1 };
+  }
+  function legAt(L, tau) { // distance covered (km, >= 0) and speed (km/min) tau minutes into a run leg
+    const { T, Ta, Td, vc } = L;
+    if (tau < Ta) return [.5 * vc / Ta * tau * tau, vc * tau / Ta];
+    if (tau <= T - Td) return [.5 * vc * Ta + vc * (tau - Ta), vc];
+    const r = T - tau; return [Math.abs(L.d) - .5 * vc / Td * r * r, vc * r / Td];
+  }
+  function stateAt(P, t) {
+    if (t < P.t0) return { km: P.legs[0].k0, v: 0, pre: true };
+    if (t >= P.t1) { const L = P.legs[P.legs.length - 1]; return { km: L.k1, v: 0, post: true }; }
+    for (const L of P.legs) if (t < L.t1) {
+      if (L.dwell) return { km: L.k0, v: 0, dwell: true, leg: L, i: L.i };
+      const [s, v] = legAt(L, t - L.t0); return { km: L.k0 + Math.sign(L.d) * s, v: v * 60, leg: L };
+    }
+  }
+  function samples(P, a, b) { // [t, km] polyline between times a and b
+    const out = [];
+    for (const L of P.legs) {
+      if (L.t1 < a || L.t0 > b) continue;
+      const lo = Math.max(a, L.t0), hi = Math.min(b, L.t1);
+      if (L.dwell) { out.push([lo, L.k0], [hi, L.k0]); continue; }
+      const ts = [lo, hi];
+      for (let k = 1; k < 8; k++) { ts.push(L.t0 + L.Ta * k / 8, L.t1 - L.Td * k / 8); }
+      ts.push(L.t0 + L.Ta, L.t1 - L.Td);
+      for (const t of ts.filter((t) => t >= lo && t <= hi).sort((x, y) => x - y)) out.push([t, L.k0 + Math.sign(L.d) * legAt(L, t - L.t0)[0]]);
+    }
+    return out;
+  }
+  const arrAt = (P, c) => P.ev.find((e) => e.i === IDX[c]);
+
+  const PLAN = schedule(TRAINS, { plan: true });
+  const ACT = schedule(TRAINS);
+  // Resolutions of C1: A crosses at Vessick (IC613 stops in the loop), B at Hallom (R3414 waits), C holds IC613 at Mirau.
+  const OPT = { A: schedule(TRAINS, { over: { R3414: { ignore: [], pri: -.5 } } }), B: schedule(TRAINS, { over: { R3414: { ignore: [] } } }) };
+  OPT.C = schedule(TRAINS, { over: { R3414: { ignore: [], pri: -.5 }, IC613: { hold: { MRU: arrAt(OPT.A.R3414, "MRU").arr + 1 } } } });
+
+  const T0 = hm(14, 10) + 12 / 60; // local time at load, minutes
+  const W0 = hm(13, 25), W1 = hm(15, 25);
+  const NOW = (t) => T0 + t / 60;
+
+  // ---------- derived: crossings, conflicts, option costs ----------
+  const INWIN = TRAINS.filter((tr) => ACT[tr.id].t1 > W0 && ACT[tr.id].t0 < W1);
+  const CROSS = []; // opposing trains meeting at a single-line station
+  for (let a = 0; a < TRAINS.length; a++) for (let b = a + 1; b < TRAINS.length; b++) {
+    const A = ACT[TRAINS[a].id], B = ACT[TRAINS[b].id];
+    if (A.tr.dir === B.tr.dir) continue;
+    for (const ea of A.ev) { if (ea.i < 4 || ea.i > 9) continue; const eb = B.ev.find((e) => e.i === ea.i);
+      if (eb && Math.max(ea.arr, eb.arr) <= Math.min(ea.dep, eb.dep) + .05) CROSS.push({ i: ea.i, t: Math.max(ea.arr, eb.arr), a: A.tr.id, b: B.tr.id }); }
+  }
+  const segOcc = (P, seg) => P.legs.find((L) => L.seg === seg && !L.dwell);
+  const C1 = (() => { const a = segOcc(ACT.IC613, 4), b = segOcc(ACT.R3414, 4); return { a, b, t0: Math.max(a.t0, b.t0), t1: Math.min(a.t1, b.t1), k0: ST[4].km, k1: ST[5].km }; })();
+  const optCost = (O) => { let pm = 0; const d = [];
+    for (const tr of TRAINS) { const dt = O[tr.id].t1 - ACT[tr.id].t1; if (dt > .05) { pm += dt * (TYPES[tr.type].pax || 40); d.push([tr.id, dt]); } }
+    return { pm, d: d.sort((x, y) => y[1] - x[1]) }; };
+  const COST = { A: optCost(OPT.A), B: optCost(OPT.B), C: optCost(OPT.C) };
+
+  // ---------- train graph ----------
+  const GL = 92; // gutter for station codes and the track strip
+  function tgGeom(cv) {
+    const w = cv.clientWidth, h = cv.clientHeight, pb0 = 16, pbH = 9, y0 = pb0 + 6 * (pbH + 1) + 14, y1 = h - 5;
+    return { w, h, pb0, pbH, y0, y1, X: (m) => GL + (m - W0) / (W1 - W0) * (w - GL), Y: (km) => y0 + km / KM_END * (y1 - y0) };
+  }
+  function ditherRect(g, x0, y0, x1, y1, color, dens) {
+    const c = viz.rgb(color), img = g.ctx.getImageData(0, 0, g.W, g.H), d = img.data;
+    for (let y = Math.max(0, Math.round(y0 * g.dpr)); y < Math.min(g.H, Math.round(y1 * g.dpr)); y += g.cell)
+      for (let x = Math.max(0, Math.round(x0 * g.dpr)); x < Math.min(g.W, Math.round(x1 * g.dpr)); x += g.cell)
+        if (dens > viz.bayer(g, x, y)) viz.put(d, g, x, y, c, 255);
+    g.ctx.putImageData(img, 0, 0);
+  }
+  function tgBase(cv) {
+    const g = viz.setup(cv), { ctx, p } = g, G = tgGeom(cv), { X, Y, w, y0, y1 } = G;
+    ditherRect(g, GL, Y(ST[4].km), w, Y(ST[9].km), p.faint, .09); // single-line section
+    for (let m = W0; m <= W1; m += 5) {
+      const x = viz.snap(g, X(m)), major = m % 30 === 0;
+      if (m % 10 === 0) viz.line(g, x, G.pb0 - 2, x, y1, m % 60 === 0 ? p.faint : p.line);
+      viz.line(g, x, 9, x, major ? 13 : 11, p.dim);
+      if (major) viz.text(g, hhmm(m), x, 4, p.ink, m === W0 ? "left" : "center", "middle");
+    }
+    ST.forEach((s) => {
+      const y = viz.snap(g, Y(s.km)), loop = s.i >= 4 && s.i <= 9;
+      viz.line(g, GL, y, w, y, loop ? p.faint : p.line);
+      viz.text(g, s.c, 0, y, s.i === 0 || s.i === 11 ? p.hi : p.ink, "left", "middle");
+      viz.text(g, s.km.toFixed(1), 54, y, p.dim, "right", "middle");
+    });
+    // track strip: double line, single line with loops
+    const sx = 70;
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.beginPath();
+    for (const [a, b, dbl] of [[0, ST[4].km, 1], [ST[4].km, ST[9].km, 0], [ST[9].km, KM_END, 1]]) {
+      for (const dx of dbl ? [-2, 2] : [0]) { ctx.moveTo(viz.snap(g, sx + dx), Y(a)); ctx.lineTo(viz.snap(g, sx + dx), Y(b)); }
+    }
+    ctx.stroke();
+    for (let i = 5; i <= 8; i++) { const y = Y(ST[i].km); ctx.beginPath(); ctx.moveTo(sx, y - 6); ctx.lineTo(sx + 4, y - 3); ctx.lineTo(sx + 4, y + 3); ctx.lineTo(sx, y + 6); ctx.stroke(); }
+    for (const i of [4, 9]) { const y = Y(ST[i].km); ctx.fillStyle = p.ink; ctx.fillRect(sx - 3, Math.round(y), 7, 1); }
+    viz.text(g, "ST", sx + 8, Y((ST[4].km + ST[9].km) / 2), p.dim, "left", "middle");
+    // platform band at Velmora C
+    for (let k = 0; k < 6; k++) {
+      const y = G.pb0 + k * (G.pbH + 1);
+      ctx.fillStyle = p.raise; ctx.fillRect(GL, y, w - GL, G.pbH);
+      viz.text(g, `P${k + 1}`, 54, y + G.pbH / 2, p.dim, "right", "middle");
+    }
+    viz.text(g, "VLC", 0, G.pb0 + 3.5, p.ink, "left", "middle");
+    viz.text(g, "PLAT", 0, G.pb0 + 12, p.dim, "left", "middle");
+    ctx.setLineDash([2, 3]); ctx.strokeStyle = p.faint; ctx.lineWidth = 1;
+    for (const tr of INWIN) {
+      const pts = samples(PLAN[tr.id], W0 - 2, W1 + 2); if (!pts.length) continue;
+      ctx.beginPath(); pts.forEach(([t, k], i) => ctx[i ? "lineTo" : "moveTo"](X(t), Y(k))); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  // platform occupancy at Velmora C: [platform, arriving, departing] or [platform, label, from, to]
+  const PLAT = [
+    [1, "R3411", "R3462"], [1, "R3413", "R3464"], [1, "R3415", null],
+    [2, "R3461", "R3414"], [2, "R3463", "R3416"], [2, "R3465", null],
+    [3, "IC611", "IC614"], [3, "IC613", "IC616"], [3, "IC615", null],
+    [4, "IC1702", hm(13, 30), hm(13, 35)], [4, "IC1704", hm(14, 30), hm(14, 35)], [4, "IC1706", hm(15, 30), hm(15, 35)],
+    [5, "5V20", hm(13, 2), hm(13, 12)], [5, "Spare", hm(14, 24), hm(14, 42), "spare"],
+    [6, "N5521", hm(13, 36), hm(13, 48)], [6, "N5523", hm(14, 6), hm(14, 18)], [6, "N5525", hm(14, 36), hm(14, 48)], [6, "N5527", hm(15, 6), hm(15, 18)],
+  ];
+  const platItems = (S) => PLAT.map(([pl, a, b, c, kind]) => {
+    if (typeof b === "number") return { pl, label: a, t0: b, t1: c, kind };
+    const ta = a && S[a] ? S[a].t1 : null, tb = b && S[b] ? S[b].t0 : null;
+    return { pl, label: b ? `${a}·${b.slice(-3)}` : a, t0: ta ?? tb - 14, t1: tb ?? ta + 18, a, b };
+  });
+  const TURN_MIN = 12;
+
+  function pathStyle(g, tr) {
+    const p = g.p;
+    if (tr.id === SEL) return [p.accent, 1.5];
+    return tr.type === "IC" ? [p.hi, 1] : tr.type === "R" ? [p.ink, g.hair] : [p.dim, g.hair];
+  }
+  const labelBoxes = [];
+  function tgOver(cv, now) {
+    const g = viz.setup(cv), { ctx, p } = g, G = tgGeom(cv), { X, Y, w, y0, y1 } = G;
+    ctx.save(); ctx.beginPath(); ctx.rect(GL, 0, w - GL, G.h); ctx.clip();
+    const xn = viz.snap(g, X(now));
+    // platform occupancy
+    ctx.font = `8px ${p.mono}`;
+    for (const it of platItems(ACT)) {
+      const y = G.pb0 + (it.pl - 1) * (G.pbH + 1), xa = X(it.t0), xb = X(it.t1);
+      if (xb < GL || xa > w) continue;
+      const sel = it.a === SEL;
+      if (it.kind === "spare") { ctx.strokeStyle = p.dim; ctx.lineWidth = 1; ctx.setLineDash([2, 2]); ctx.strokeRect(Math.round(xa) + .5, y + .5, Math.round(xb - xa) - 1, G.pbH - 1); ctx.setLineDash([]); }
+      else { ctx.fillStyle = sel ? p.accent : it.t1 < now ? p.faint : p.dim; ctx.fillRect(Math.round(xa), y, Math.max(1, Math.round(xb - xa)), G.pbH); }
+      if (xb - xa > 34) { ctx.fillStyle = it.kind === "spare" ? p.dim : p.bg; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(it.label.toUpperCase(), Math.max(GL, xa) + 2, y + G.pbH / 2 + .5); }
+    }
+    { // C2: IC613 -> IC616 turnaround shorter than the minimum
+      const ta = ACT.IC613.t1, tb = ACT.IC616.t0, y = G.pb0 + 2 * (G.pbH + 1);
+      ctx.strokeStyle = p.accent; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(ta), y + G.pbH + 1.5); ctx.lineTo(X(ta + TURN_MIN), y + G.pbH + 1.5); ctx.stroke();
+      ctx.fillStyle = p.accent; ctx.fillRect(Math.round(X(ta + TURN_MIN)), y - 1, 1, G.pbH + 3);
+    }
+    ctx.font = `9px ${p.mono}`;
+    // forecast side
+    ctx.fillStyle = `rgba(${viz.rgb(p.ink).join(",")},0.025)`; ctx.fillRect(xn, y0 - 6, w - xn, y1 - y0 + 12);
+    // C1 blocking boxes
+    for (const L of [C1.a, C1.b]) { ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.setLineDash([1, 2]); ctx.strokeRect(X(L.t0 - .5) + .5, Y(C1.k0) + .5, X(L.t1 + 1) - X(L.t0 - .5), Y(C1.k1) - Y(C1.k0)); ctx.setLineDash([]); }
+    { const xa = X(C1.t0 - .5), xb = X(C1.t1 + 1), ya = Y(C1.k0), yb = Y(C1.k1);
+      ctx.save(); ctx.beginPath(); ctx.rect(xa, ya, xb - xa, yb - ya); ctx.clip();
+      ctx.strokeStyle = p.accent; ctx.lineWidth = g.hair; ctx.beginPath();
+      for (let o = -40; o < 80; o += 3) { ctx.moveTo(xa + o, yb); ctx.lineTo(xa + o + (yb - ya), ya); }
+      ctx.stroke(); ctx.restore();
+      ctx.strokeStyle = p.accent; ctx.strokeRect(Math.round(xa) + .5, Math.round(ya) + .5, Math.round(xb - xa), Math.round(yb - ya));
+      viz.text(g, `C1 ${hhmm(C1.t0)} HLM–VSL`, xb + 5, (ya + yb) / 2, p.accent, "left", "middle", true);
+    }
+    // paths: plan underneath (base), actual solid to now, forecast dotted after
+    const heads = [];
+    for (const tr of INWIN) {
+      const P = ACT[tr.id], [col, lw] = pathStyle(g, tr);
+      const past = samples(P, W0 - 2, Math.min(now, W1 + 2)), fut = samples(P, Math.max(now, W0 - 2), W1 + 2);
+      ctx.strokeStyle = col; ctx.lineWidth = lw;
+      if (past.length > 1) { ctx.beginPath(); past.forEach(([t, k], i) => ctx[i ? "lineTo" : "moveTo"](X(t), Y(k))); ctx.stroke(); }
+      if (fut.length > 1) { ctx.setLineDash(lw > 1 ? [2, 2] : [1, 2]); ctx.beginPath(); fut.forEach(([t, k], i) => ctx[i ? "lineTo" : "moveTo"](X(t), Y(k))); ctx.stroke(); ctx.setLineDash([]); }
+      // dwell steps drawn heavier
+      for (const L of P.legs) if (L.dwell && L.t1 > W0 && L.t0 < W1 && L.t1 - L.t0 > .9) {
+        const a = Math.max(L.t0, W0), b = Math.min(L.t1, W1), y = Math.round(Y(L.k0)) - 1;
+        ctx.fillStyle = col; ctx.globalAlpha = b < now ? 1 : .55; ctx.fillRect(X(a), y, X(b) - X(a), 2); ctx.globalAlpha = 1;
+      }
+      const s = stateAt(P, now);
+      if (!s.pre && !s.post) heads.push([tr, s]);
+    }
+    // proposal A: where its paths leave the forecast
+    ctx.strokeStyle = p.hi; ctx.lineWidth = g.hair; ctx.setLineDash([4, 2]);
+    for (const tr of INWIN) {
+      const pts = samples(OPT.A[tr.id], Math.max(now, W0), W1 + 2), ref = ACT[tr.id];
+      const k = pts.findIndex(([t, km]) => Math.abs(stateAt(ref, t).km - km) > .05);
+      if (k < 0) continue;
+      ctx.beginPath(); pts.slice(Math.max(0, k - 1)).forEach(([t, km], i) => ctx[i ? "lineTo" : "moveTo"](X(t), Y(km))); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // crossings on the single line
+    ctx.strokeStyle = p.ink; ctx.lineWidth = 1;
+    for (const c of CROSS) { if (c.t < W0 || c.t > W1) continue; ctx.beginPath(); ctx.arc(X(c.t), Y(ST[c.i].km), 3, 0, Math.PI * 2); ctx.stroke(); }
+    // headcodes along each path, on the longest clear run in the window
+    labelBoxes.length = 0;
+    const lab = (s, cx, cy, ang, col) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang); viz.text(g, s, 0, -4, col, "center", "middle", true); ctx.restore(); };
+    { const L = ACT.GA47731.legs.find((l) => l.dwell && l.i === IDX.ODR), held = Math.min(now, L.t1) - L.t0;
+      viz.text(g, `GA47731 held ${Math.floor(held)}:${pad((held % 1) * 60)}`, X(L.t0) + 4, Y(L.k0) - 7, p.dim, "left", "middle", true);
+      labelBoxes.push([X(L.t0) + 50, Y(L.k0) - 7, 50, 6]); }
+    const order = [...INWIN].sort((a, b) => (b.id === SEL) - (a.id === SEL) || PRI[a.type] - PRI[b.type]);
+    for (const tr of order) {
+      const P = ACT[tr.id], [col] = pathStyle(g, tr), tw = ctx.measureText(tr.id).width + 4;
+      const cands = P.legs.filter((L) => !L.dwell && L.t0 >= W0 && L.t1 <= W1).map((L) => {
+        const xa = X(L.t0), xb = X(L.t1), ya = Y(L.k0), yb = Y(L.k1);
+        return { L, xa, xb, ya, yb, len: Math.hypot(xb - xa, yb - ya), mid: (L.t0 + L.t1) / 2 };
+      }).filter((c) => c.len > tw + 6).sort((a, b) => tr.id === SEL ? Math.abs(a.mid - now - 6) - Math.abs(b.mid - now - 6) : b.len - a.len);
+      for (const c of cands) {
+        let done = false;
+        for (const f of [.5, .36, .64]) {
+          const tm = c.L.t0 + (c.L.t1 - c.L.t0) * f, km = c.L.k0 + Math.sign(c.L.d) * legAt(c.L, tm - c.L.t0)[0], cx = X(tm), cy = Y(km);
+          const ang = Math.atan2(c.yb - c.ya, c.xb - c.xa), hw = Math.abs(Math.cos(ang)) * tw / 2 + 2, hh = Math.abs(Math.sin(ang)) * tw / 2 + 4;
+          if (cx - hw < GL || labelBoxes.some((b) => Math.abs(b[0] - cx) < b[2] + hw && Math.abs(b[1] - cy) < b[3] + hh)) continue;
+          labelBoxes.push([cx, cy, hw, hh]); lab(tr.id === SEL ? `${tr.id} +${Math.round(stateDelay(tr.id, now))}` : tr.id, cx, cy, ang, col); done = true; break;
+        }
+        if (done) break;
+      }
+    }
+    // train heads at now
+    for (const [tr, s] of heads) {
+      const [col] = pathStyle(g, tr), y = Y(s.km);
+      ctx.fillStyle = col; ctx.fillRect(Math.round(xn) - 2, Math.round(y) - 2, 5, 5);
+      ctx.fillStyle = p.bg; if (s.v < 1) ctx.fillRect(Math.round(xn) - 1, Math.round(y) - 1, 3, 3);
+    }
+    ctx.restore();
+    // now line through band and graph
+    viz.line(g, xn, 9, xn, y1, p.hi);
+    ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(xn - 4, 8); ctx.lineTo(xn + 4, 8); ctx.lineTo(xn, 13); ctx.fill();
+    const tl = `${hhmm(now)}:${pad((now % 1) * 60)}`;
+    viz.text(g, tl, xn + 6, 4, p.hi, "left", "middle", true);
+  }
+
+  const stateDelay = (id, now) => { const P = ACT[id], e = nextStop(P, now), q = PLAN[id].ev.find((x) => x.i === e.i); return e.arr - q.arr; };
+  // ---------- trains table ----------
+  function nextStop(P, now) {
+    for (const e of P.ev) { if (e.dep <= now && e !== P.ev[P.ev.length - 1]) continue;
+      const c = ST[e.i].c; if (e.i === P.tr.to || e.i === P.tr.from || P.tr.stops.includes(c)) return e; }
+    return P.ev[P.ev.length - 1];
+  }
+  function trainRows(now) {
+    return INWIN.map((tr) => {
+      const P = ACT[tr.id], Q = PLAN[tr.id], s = stateAt(P, now), e = nextStop(P, now), q = Q.ev.find((x) => x.i === e.i);
+      const atOrigin = s.pre || (e.i === tr.from), tp = atOrigin ? q.dep : q.arr, tf = atOrigin ? e.dep : e.arr;
+      const held = s.dwell && !tr.stops.includes(ST[s.i].c) && s.i !== tr.from && s.i !== tr.to;
+      return { tr, s, e, tp, tf, dl: tf - tp, held, done: s.post, key: s.post ? 1e6 + P.t1 : s.pre ? 1e4 + P.t0 : tf };
+    }).sort((a, b) => a.key - b.key);
+  }
+
+  // ---------- statistics ----------
+  const ST_USE = (() => { let occ = 0; for (const tr of TRAINS) for (const L of ACT[tr.id].legs) if (!L.dwell && SINGLE(L.seg)) occ += Math.max(0, Math.min(W1, L.t1 + .5) - Math.max(W0, L.t0 - 1)); return occ / (5 * (W1 - W0)); })();
+  const PUNCT = INWIN.filter((tr) => ACT[tr.id].t1 - PLAN[tr.id].t1 <= 3).length / INWIN.length;
+  const C2 = { ta: ACT.IC613.t1, tb: ACT.IC616.t0 };
+  const C3 = (() => { const a = ACT.GC61207.ev.find((e) => e.i === IDX.SNJ), b = ACT.R3465.ev.find((e) => e.i === IDX.SNJ); return { t: b.dep, h: b.dep - a.dep }; })();
+
+  // ---------- conflict zoom: blocking time per single-line section around C1 ----------
+  const ZT0 = hm(14, 8), ZT1 = hm(14, 32), ZK0 = 19.4, ZK1 = 33.6;
+  const blocks = (P) => P.legs.filter((L) => !L.dwell && (L.seg === 4 || L.seg === 5)).map((L) => ({ t0: L.t0 - 1, t1: L.t1 + .5, k0: ST[L.seg].km, k1: ST[L.seg + 1].km }));
+  function drawZoom(cv, now) {
+    const g = viz.setup(cv), { ctx, p, w, h } = g, L0 = 30, B = 12;
+    const X = (m) => L0 + (m - ZT0) / (ZT1 - ZT0) * (w - L0), Y = (km) => 3 + (km - ZK0) / (ZK1 - ZK0) * (h - B - 6);
+    const red = blocks(ACT.IC613), oth = blocks(ACT.R3414), ink = viz.rgb(p.ink), acc = viz.rgb(p.accent);
+    const inBox = (bs, m, km) => bs.some((b) => m >= b.t0 && m <= b.t1 && km >= Math.min(b.k0, b.k1) && km <= Math.max(b.k0, b.k1));
+    viz.raster(g, (d) => {
+      for (let y = 0; y < g.H; y += g.cell) for (let x = Math.round(L0 * g.dpr); x < g.W; x += g.cell) {
+        const m = ZT0 + (x / g.dpr - L0) / (w - L0) * (ZT1 - ZT0), km = ZK0 + (y / g.dpr - 3) / (h - B - 6) * (ZK1 - ZK0);
+        const a = inBox(red, m, km), b = inBox(oth, m, km), th = viz.bayer(g, x, y);
+        if (a && b) { if (((x / g.cell + y / g.cell) | 0) % 3 === 0) viz.put(d, g, x, y, acc, 255); }
+        else if (a) { if (th < .1) viz.put(d, g, x, y, acc, 255); }
+        else if (b) { if (th < .1) viz.put(d, g, x, y, ink, 255); }
+      }
+    });
+    for (const s of [4, 5, 6]) { const y = viz.snap(g, Y(ST[s].km)); viz.line(g, L0, y, w, y, p.line); viz.text(g, ST[s].c, 0, y, p.ink, "left", "middle"); }
+    for (let m = ZT0; m <= ZT1; m += 2) { const x = viz.snap(g, X(m)); viz.line(g, x, h - B, x, h - B + (m % 4 ? 2 : 4), p.dim); if (m % 4 === 0 && m > ZT0 && x < w - 16) viz.text(g, hhmm(m), x, h - 3, p.dim, "center", "middle"); }
+    for (const [bs, c] of [[red, p.accent], [oth, p.ink]]) for (const b of bs) { ctx.strokeStyle = c; ctx.lineWidth = g.hair; ctx.strokeRect(viz.snap(g, X(b.t0)), viz.snap(g, Y(b.k0)), X(b.t1) - X(b.t0), Y(b.k1) - Y(b.k0)); }
+    const path = (P, col, lw, dash, a = ZT0, b = ZT1) => { const pts = samples(P, a, b); if (pts.length < 2) return; ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash);
+      ctx.beginPath(); pts.forEach(([t, k], i) => ctx[i ? "lineTo" : "moveTo"](X(t), Y(k))); ctx.stroke(); ctx.setLineDash([]); };
+    ctx.save(); ctx.beginPath(); ctx.rect(L0, 0, w - L0, h - B); ctx.clip();
+    path(OPT.A.IC613, p.hi, 1, [3, 2], hm(14, 17));
+    path(ACT.R3414, p.ink, 1, []); path(ACT.IC613, p.accent, 1.5, [], ZT0, now); path(ACT.IC613, p.accent, 1.5, [2, 2], now);
+    const xn = viz.snap(g, X(now)); viz.line(g, xn, 0, xn, h - B, p.hi);
+    ctx.restore();
+    viz.text(g, "IC613", X(hm(14, 12.7)), Y(ST[6].km) - 7, p.accent, "right", "middle", true);
+    viz.text(g, "R3414", X(hm(14, 15.2)), Y(21.6), p.ink, "right", "middle", true);
+    viz.text(g, "A", X(hm(14, 20)), Y(26.4) + 7, p.hi, "center", "middle", true);
+  }
+
+  // ---------- interlocking: Hallom – Pellgate ----------
+  const XK0 = 17.8, XK1 = 53.5, ZA = 32, ZK = .6; // schematic km range; a station's points zone: ±ZA px drawn, ±ZK km real
+  const IXS = [4, 5, 6, 7, 8, 9];
+  function ixGeom(cv) {
+    // stations evenly spaced; points zones drawn wider than true scale, plain line compressed
+    const w = cv.clientWidth, h = cv.clientHeight, e = 40, sp = (w - 2 * e) / 5, knots = [[XK0, 0]];
+    IXS.forEach((i, k) => { const cx = e + k * sp; knots.push([ST[i].km - ZK, cx - ZA], [ST[i].km + ZK, cx + ZA]); });
+    knots.push([XK1, w]);
+    const X = (km) => { for (let k = 1; k < knots.length; k++) if (km <= knots[k][0] || k === knots.length - 1) { const [a, xa] = knots[k - 1], [b, xb] = knots[k]; return xa + (km - a) / (b - a) * (xb - xa); } };
+    const G = { w, h, X, O: 24, CU: 39, U: 55, M: 71, D: 87, CD: 103, geo: {} };
+    const { M, U, D } = G, geo = G.geo;
+    for (const i of IXS) {
+      const cx = X(ST[i].km), c = ST[i].c;
+      geo[c + "-M"] = [[cx - ZA, M], [cx + ZA, M]];
+      if (i === 4) geo[c + "-U"] = [[cx - ZA, U], [cx + ZA - 14, U], [cx + ZA, M]];
+      else if (i === 9) geo[c + "-U"] = [[cx - ZA, M], [cx - ZA + 14, U], [cx + ZA, U]];
+      else geo[c + "-U"] = [[cx - ZA, M], [cx - ZA + 14, U], [cx + ZA - 14, U], [cx + ZA, M]];
+      if (ST[i].tracks >= 3 && i !== 4 && i !== 9) geo[c + "-D"] = [[cx - 24, M], [cx - 10, D], [cx + 10, D], [cx + 24, M]];
+    }
+    for (let k = 0; k < IXS.length - 1; k++) {
+      const p = ST[IXS[k]], q = ST[IXS[k + 1]], x0 = X(p.km) + ZA, x1 = X(q.km) - ZA, xm = (x0 + x1) / 2;
+      geo[`${p.c}-${q.c}/1`] = [[x0, M], [xm, M]]; geo[`${p.c}-${q.c}/2`] = [[xm, M], [x1, M]];
+    }
+    const xh = X(ST[4].km) - ZA, xp = X(ST[9].km) + ZA;
+    geo["W-M"] = [[0, M], [xh, M]]; geo["W-U"] = [[0, U], [xh, U]];
+    geo["E-M"] = [[xp, M], [w, M]]; geo["E-U"] = [[xp, U], [w, U]];
+    G.xo = [xh - 14, xp + 14]; // crossovers on the double line
+    return G;
+  }
+  // which track a train uses in a station zone: up trains take the loop where they stop, freights the siding
+  function trackAt(P, i) {
+    if (i === "W" || i === "E" || i === 4 || i === 9) return P.tr.dir < 0 ? "U" : "M";
+    const L = P.legs.find((l) => l.dwell && l.i === i);
+    if (!L) return "M";
+    if (P.tr.type === "F" && ST[i].tracks >= 3) return "D";
+    return P.tr.dir < 0 ? "U" : "M";
+  }
+  function zoneOf(km, G) {
+    for (const i of IXS) if (Math.abs(km - ST[i].km) <= ZK) return i;
+    if (km < ST[4].km) return "W"; if (km > ST[9].km) return "E";
+    return null;
+  }
+  function secOf(km, P, G) {
+    const z = zoneOf(km, G);
+    if (z === "W" || z === "E") return `${z}-${trackAt(P, z)}`;
+    if (z != null) return `${ST[z].c}-${trackAt(P, z)}`;
+    for (let k = 4; k < 9; k++) if (km < ST[k + 1].km) {
+      const mid = (G.X(ST[k].km) + G.X(ST[k + 1].km)) / 2;
+      return `${ST[k].c}-${ST[k + 1].c}/${G.X(km) < mid ? 1 : 2}`;
+    }
+  }
+  function trainPower(P, s) { // MW at the pantograph; regenerative braking negative
+    const m = { IC: 486, R: 214, F: 1650, LE: 84 }[P.tr.type], L = s.leg;
+    let a = 0;
+    if (L && !L.dwell) { const tau = s.t - L.t0, k = L.vc * 1000 / 3600; a = tau < L.Ta ? k / L.Ta : tau > L.T - L.Td ? -k / L.Td : 0; }
+    const F = m * a + m * 9.81 * (.0015 + 3e-7 * s.v * s.v);
+    return clamp(F * s.v / 3.6 / 1000, -2.4, 6.4);
+  }
+  function ixState(G, now) {
+    const occ = {}, routes = new Set(), clear = new Set(), heads = [];
+    for (const tr of TRAINS) {
+      const P = ACT[tr.id], s = stateAt(P, now); s.t = now;
+      if (s.pre || s.post || s.km < XK0 - .2 || s.km > XK1 + .2) continue;
+      const len = { IC: .2, R: .1, F: .55, LE: .05 }[tr.type];
+      for (let k = 0; k <= 4; k++) { const id = secOf(s.km - tr.dir * len * k / 4, P, G); if (id) occ[id] = tr.id; }
+      const zone = zoneOf(s.km, G);
+      heads.push({ tr, s, P, trk: typeof zone === "number" ? trackAt(P, zone) : trackAt(P, zone ?? "M"), zone });
+      const leaving = !s.dwell || P.legs.find((l) => l.dwell && l.i === s.i).t1 - now < .4;
+      if (!leaving) continue;
+      // route to the next stop signal: through every station passed without stopping
+      let i = tr.dir > 0 ? IXS.find((j) => ST[j].km > s.km + (s.dwell ? .01 : -.0)) : [...IXS].reverse().find((j) => ST[j].km < s.km - (s.dwell ? .01 : 0));
+      if (s.dwell || typeof zone === "number") { const z = s.dwell ? s.i : zone; clear.add(`${ST[z].c}:${tr.dir}:x:${trackAt(P, z)}`); }
+      for (let n = 0; n < 4 && i != null; n++) {
+        const prev = i - tr.dir, segK = Math.min(i, prev), seg = `${ST[segK].c}-${ST[segK + 1].c}`;
+        if (G.geo[seg + "/1"]) { routes.add(seg + "/1"); routes.add(seg + "/2"); }
+        const trk = trackAt(P, i);
+        routes.add(`${ST[i].c}-${trk}`); clear.add(`${ST[i].c}:${tr.dir}:h`);
+        const stops = P.legs.some((l) => l.dwell && l.i === i);
+        if (stops || i === 4 || i === 9) break;
+        clear.add(`${ST[i].c}:${tr.dir}:x:${trk}`);
+        i += tr.dir;
+      }
+    }
+    for (const id of Object.keys(occ)) routes.delete(id);
+    return { occ, routes, clear, heads };
+  }
+  function drawIxl(cv, now, t) {
+    const g = viz.setup(cv), { ctx, p } = g, G = ixGeom(cv), { X, M, U, D, O, w, h, geo } = G, S = ixState(G, now);
+    const sy = (y) => viz.snap(g, y), sx = (x) => viz.snap(g, x);
+    const poly = (pts, col, lw, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x, sy(y))); ctx.stroke(); ctx.setLineDash([]); };
+    // overhead line: a section per station and per interstation, fed from Hallom and Odrany
+    const load = [0, 0];
+    for (const hd of S.heads) load[hd.s.km < ST[6].km ? 0 : 1] += trainPower(hd.P, hd.s);
+    const amps = load.map((mw, k) => Math.max(6, mw * 1000 / 25 + 11 + 3 * Math.sin(t * 2.3 + k) + 1.5 * Math.sin(t * 7.1 + 2 * k)));
+    poly([[0, O], [w, O]], p.ink, g.hair);
+    for (const i of IXS) for (const sd of [-1, 1]) {
+      const x = Math.round(X(ST[i].km) + sd * (ZA + 6));
+      ctx.fillStyle = p.bg; ctx.fillRect(x - 2, O - 3, 5, 6);
+      viz.line(g, x - 1.5, O - 3, x - 1.5, O + 3, p.dim); viz.line(g, x + 2.5, O - 3, x + 2.5, O + 3, p.dim);
+    }
+    [[4, "SS HLM", 0], [8, "SS ODR", 1]].forEach(([i, name, k]) => {
+      const bx = Math.round(X(ST[i].km) - 4);
+      ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.strokeRect(bx + .5, 2.5, 8, 7);
+      viz.line(g, sx(bx + 4), 10, sx(bx + 4), O, p.ink);
+      viz.text(g, `${name} ${Math.round(amps[k])} A`, bx + 12, 6, p.ink, "left", "middle");
+      viz.text(g, `${(25.4 - amps[k] * .0042).toFixed(1)} kV`, bx + 12, 15, p.dim, "left", "middle");
+    });
+    { const x = Math.round(X(ST[6].km)) + .5; ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.fillStyle = p.bg;
+      ctx.beginPath(); ctx.moveTo(x, O - 4); ctx.lineTo(x + 4, O); ctx.lineTo(x, O + 4); ctx.lineTo(x - 4, O); ctx.closePath(); ctx.fill(); ctx.stroke();
+      viz.text(g, "SP MRU", x + 7, 14, p.dim, "left", "middle"); }
+    // platforms
+    ctx.fillStyle = p.faint;
+    for (const i of [4, 6, 8, 9]) { const cx = Math.round(X(ST[i].km)); ctx.fillRect(cx - 14, U + 6, 28, M - U - 12); }
+    // tracks: free dim, route set hi, occupied heavy
+    for (const [id, pts] of Object.entries(geo)) poly(pts, S.routes.has(id) ? p.hi : p.dim, S.routes.has(id) ? 1.5 : 1);
+    for (const x of G.xo) poly([[x - 7, U], [x + 7, M]], p.dim, 1);
+    ctx.lineCap = "butt";
+    for (const [id, tid] of Object.entries(S.occ)) { if (!geo[id]) continue; poly(geo[id], tid === SEL ? p.accent : p.ink, 3); }
+    // insulated joints between track circuits
+    for (const [id, pts] of Object.entries(geo)) { if (!id.includes("/")) continue; const [x] = pts[1]; viz.line(g, sx(x), M - 3, sx(x), M + 3, p.dim); }
+    // points: the leg not lying is broken next to the toe
+    for (const i of IXS) {
+      const cx = X(ST[i].km), c = ST[i].c;
+      const turn = (x0, sd, y1, rev) => { ctx.strokeStyle = p.bg; ctx.lineWidth = 3; ctx.beginPath();
+        if (rev) { ctx.moveTo(x0 + sd * 3, M); ctx.lineTo(x0 + sd * 6, M); }
+        else { const k = (y1 - M) / 14; ctx.moveTo(x0 + sd * 3, M + k * 3); ctx.lineTo(x0 + sd * 6, M + k * 6); }
+        ctx.stroke(); };
+      const revU = S.routes.has(c + "-U") || Object.keys(S.occ).includes(c + "-U"), revD = S.routes.has(c + "-D") || Object.keys(S.occ).includes(c + "-D");
+      if (i !== 4) turn(cx - ZA, 1, U, revU);
+      if (i !== 9) turn(cx + ZA, -1, U, revU);
+      if (geo[c + "-D"]) { turn(cx - 24, 1, D, revD); turn(cx + 24, -1, D, revD); }
+    }
+    // signals: down below the track pointing right, up above pointing left; filled = proceed
+    const sig = (x, y, dir, on, hot) => {
+      const s = dir > 0 ? 1 : -1, yy = y + s * 6;
+      viz.line(g, sx(x), sy(y + s * 2), sx(x), sy(yy + s), p.dim);
+      viz.line(g, sx(x), sy(yy), sx(x + 3 * s), sy(yy), p.dim);
+      ctx.beginPath(); ctx.arc(x + 5.5 * s, yy, 2.2, 0, Math.PI * 2);
+      if (on) { ctx.fillStyle = p.hi; ctx.fill(); } else { ctx.strokeStyle = hot ? p.accent : p.dim; ctx.lineWidth = 1; ctx.stroke(); }
+    };
+    const selHd = S.heads.find((hd) => hd.tr.id === SEL);
+    for (const i of IXS) {
+      const cx = X(ST[i].km), c = ST[i].c, has = (k) => S.clear.has(`${c}:${k}`);
+      if (i !== 4) sig(cx - ZA - 9, M, 1, has("1:h"));
+      if (i !== 9) sig(cx + ZA + 9, M, -1, has("-1:h"));
+      if (i !== 9) { sig(cx + ZA - 18, M, 1, has("1:x:M")); sig(cx + ZA - 20, U, 1, has("1:x:U")); }
+      if (i !== 4) {
+        const next = selHd && selHd.tr.dir < 0 && ST[i].km < selHd.s.km && ST[i].km > selHd.s.km - 7;
+        sig(cx - ZA + 18, M, -1, has("-1:x:M")); sig(cx - ZA + 20, U, -1, has("-1:x:U"), next && selHd.P.legs.some((l) => l.dwell && l.i === i));
+      }
+      if (geo[c + "-D"]) { sig(cx + 8, D, 1, has("1:x:D")); sig(cx - 8, D, -1, has("-1:x:D")); }
+    }
+    // berths: headcode over each train, up trains above the line, down trains below
+    const chips = S.heads.map((hd) => ({ hd, x: X(hd.s.km), y: hd.tr.dir < 0 ? G.CU : G.CD, tw: ctx.measureText(hd.tr.id).width + 6 })).sort((a, b) => a.x - b.x);
+    for (let k = 1; k < chips.length; k++) for (let j = 0; j < k; j++) { const a = chips[j], c = chips[k]; if (a.y === c.y && c.x - a.x < (a.tw + c.tw) / 2 + 3) c.x = a.x + (a.tw + c.tw) / 2 + 3; }
+    for (const c of chips) {
+      const { hd } = c, col = hd.tr.id === SEL ? p.accent : p.hi, ty = { M, U, D }[hd.trk], x0 = X(hd.s.km);
+      viz.line(g, sx(x0), sy(ty - 4), sx(x0), sy(ty + 4), col);
+      viz.line(g, sx(x0), c.y < ty ? c.y + 5 : c.y - 5, sx(x0), c.y < ty ? ty - 4 : ty + 4, p.faint);
+      ctx.fillStyle = p.bg; ctx.fillRect(c.x - c.tw / 2, c.y - 5, c.tw, 11);
+      ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(Math.round(c.x - c.tw / 2) + .5, Math.round(c.y - 5) + .5, Math.round(c.tw), 10);
+      viz.text(g, hd.tr.id, c.x, c.y + .5, col, "center", "middle");
+    }
+    // approaching trains at the edges
+    const appr = (id, x, y, align) => { const P = ACT[id], s = stateAt(P, now); if (s.pre && P.t0 - now > 12) return; const e = arrAt(P, id === "R3414" ? "HLM" : "PLG");
+      viz.text(g, `${id} ${hhmm(e.arr)}`, x, y, p.dim, align, "middle"); };
+    appr("R3414", 2, G.CD, "left"); appr("R3415", w - 2, G.CU, "right");
+    for (const i of IXS) { const cx = X(ST[i].km); viz.text(g, ST[i].c, cx, h - 20, p.ink, "center", "middle"); viz.text(g, ST[i].km.toFixed(1), cx, h - 9, p.dim, "center", "middle"); }
+    return { occ: Object.keys(S.occ).length, secs: Object.keys(geo).length, amps, routes: [...S.clear].filter((k) => k.endsWith(":h")).length };
+  }
+  // ---------- IC613 speed-distance: line limits, supervision curve to the next stop signal, recorded speed ----------
+  const SK0 = 42.6, SK1 = 25.4, VMAX = 160;
+  const SIG_MRU = ST[6].km - .15; // up exit signal at the platform end
+  const limitAt = (km) => (Math.abs(km - ST[7].km) < .7 ? 60 : km < ST[4].km + .4 ? 80 : 120);
+  const elev = (km) => 212 + 14 * Math.sin(km / 4.1) + 6 * Math.sin(km / 1.7 + 1) + 3 * Math.sin(km * 1.3);
+  const vNoise = (t) => .9 * Math.sin(t * 1.7) + .5 * Math.sin(t * 4.3 + 1) + .3 * Math.sin(t * 9.1 + 2);
+  function drawSpeed(cv, now, t) {
+    const g = viz.setup(cv), { ctx, p, w, h } = g, L0 = 22, GB = 14, AX = 10;
+    const X = (km) => L0 + (SK0 - km) / (SK0 - SK1) * (w - L0), Y = (v) => 4 + (1 - v / VMAX) * (h - GB - AX - 8);
+    const P = ACT.IC613, s = stateAt(P, now);
+    // gradient band
+    const yb0 = h - GB, ink = viz.rgb(p.dim);
+    viz.raster(g, (d) => { for (let x = Math.round(L0 * g.dpr); x < g.W; x += g.cell) {
+      const km = SK0 - (x / g.dpr - L0) / (w - L0) * (SK0 - SK1), top = yb0 + (1 - (elev(km) - 186) / 46) * GB;
+      for (let y = Math.round(top * g.dpr); y < g.H; y += g.cell) if (.45 > viz.bayer(g, x, y)) viz.put(d, g, x, y, ink, 255); } });
+    for (const v of [40, 80, 120, 160]) { const y = viz.snap(g, Y(v)); viz.line(g, L0, y, w, y, p.line); viz.text(g, v, 0, y, p.dim, "left", "middle"); }
+    for (const i of [4, 5, 6, 7, 8]) { const x = viz.snap(g, X(ST[i].km)); if (x < L0 || x > w) continue; viz.line(g, x, Y(VMAX), x, yb0, p.line); viz.text(g, ST[i].c, x, h - GB - 5, p.ink, "center", "middle", true); }
+    // line speed limit steps
+    ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.beginPath();
+    for (let km = SK0; km >= SK1; km -= .02) { const x = X(km), y = Math.round(Y(limitAt(km))) + .5; km === SK0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke();
+    // supervision curve to the stop signal at Mirau, then release speed
+    ctx.strokeStyle = p.accent; ctx.lineWidth = g.hair; ctx.setLineDash([3, 2]); ctx.beginPath();
+    for (let km = SIG_MRU + 4.5; km >= SIG_MRU; km -= .02) { const dm = (km - SIG_MRU) * 1000, v = Math.min(limitAt(km), Math.max(15, Math.sqrt(2 * .62 * dm) * 3.6)); const x = X(km), y = Y(v); km > SIG_MRU + 4.49 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+    ctx.stroke(); ctx.setLineDash([]);
+    { const x = viz.snap(g, X(SIG_MRU)); viz.line(g, x, Y(40), x, yb0, p.accent); viz.text(g, "S62 0", x + 3, Y(34), p.accent, "left", "middle", true); }
+    // recorded speed with fill, then the forecast run to the stop
+    const pts = [], fut = [];
+    for (let m = now - 9; m <= now; m += 1 / 30) { const q = stateAt(P, m); if (q.km > SK0 || q.km < SK1) continue; pts.push([q.km, Math.min(q.v, limitAt(q.km) + 1.5) + (q.v > 5 ? vNoise(m * 60) : 0)]); }
+    for (let m = now; m <= now + 9; m += 1 / 30) { const q = stateAt(P, m); if (q.km < SK1) break; fut.push([q.km, q.v]); if (q.v < .5 && m > now + .5) break; }
+    ctx.fillStyle = `rgba(${viz.rgb(p.ink).join(",")},0.08)`; ctx.beginPath(); ctx.moveTo(X(pts[0][0]), Y(0));
+    pts.forEach(([km, v]) => ctx.lineTo(X(km), Y(v))); ctx.lineTo(X(pts[pts.length - 1][0]), Y(0)); ctx.fill();
+    ctx.strokeStyle = p.hi; ctx.lineWidth = 1; ctx.beginPath(); pts.forEach(([km, v], i) => ctx[i ? "lineTo" : "moveTo"](X(km), Y(v))); ctx.stroke();
+    ctx.setLineDash([1, 2]); ctx.beginPath(); fut.forEach(([km, v], i) => ctx[i ? "lineTo" : "moveTo"](X(km), Y(v))); ctx.stroke(); ctx.setLineDash([]);
+    const xh = viz.snap(g, X(s.km)), vh = s.v + vNoise(t);
+    viz.playhead(g, xh, false);
+    ctx.fillStyle = p.hi; ctx.fillRect(Math.round(xh) - 2, Math.round(Y(vh)) - 2, 5, 5);
+    viz.text(g, `${vh.toFixed(1)}`, xh + 6, Y(vh) - 7, p.hi, "left", "middle", true);
+    return { v: vh, s };
+  }
+  const SPAR = [["Traction", "MW"], ["Line I", "A"], ["Panto", "kV"], ["BP", "bar"], ["Mass", "t"], ["Gradient", "‰"]];
+  $("s-par").innerHTML = SPAR.map(([k], i) => `<div class="iu-param" data-i="${i}"><span class="k">${k}</span><span class="v"></span><span class="iu-track"></span></div>`).join("");
+  const sparEls = [...document.querySelectorAll("#s-par .iu-param")];
+  const setPar = (i, v, txt) => { sparEls[i].style.setProperty("--v", clamp(v)); sparEls[i].querySelector(".v").innerHTML = `${txt}<small>${SPAR[i][1]}</small>`; };
+  // ---------- loop ----------
+  let baseKey = "";
+  iuLoop((frame, t) => {
+    const now = NOW(t);
+    const gb = $("g-base"), key = gb.clientWidth + "x" + gb.clientHeight;
+    if (key !== baseKey) { tgBase(gb); baseKey = key; }
+    tgOver($("g-over"), now);
+
+    $("g-clock").innerHTML = `${hhmm(now)}<span class="lo">:${pad((now % 1) * 60)}</span>`;
+    $("g-trains").innerHTML = `${INWIN.length}`;
+    $("g-cross").innerHTML = `${CROSS.filter((c) => c.t > W0 && c.t < W1).length}`;
+    $("g-use").innerHTML = `${Math.round(ST_USE * 100)}<span class="unit">%</span>`;
+    $("g-punct").innerHTML = `${Math.round(PUNCT * 100)}<span class="unit">%</span>`;
+
+    if (iuEvery(.25)) {
+      const rows = trainRows(now), run = rows.filter((r) => !r.s.pre && !r.s.post);
+      $("t-run").innerHTML = `${run.length}<span class="lo">/${rows.length}</span>`;
+      const late = rows.filter((r) => !r.done && r.dl > 3);
+      $("t-late").innerHTML = `${late.length}`;
+      const mean = INWIN.reduce((a, tr) => a + Math.max(0, ACT[tr.id].t1 - PLAN[tr.id].t1), 0) / INWIN.length;
+      $("t-mean").innerHTML = num(mean, 1, "min");
+      $("t-tab").innerHTML = "<tr><th>Train</th><th>Route</th><th class='n'>km</th><th>Next</th><th class='n'>Plan</th><th class='n'>Fcst</th><th class='n'>Δ</th><th class='n'>km/h</th></tr>" +
+        rows.slice(0, 19).map((r) => {
+          const { tr, s } = r, cls = tr.id === SEL ? "is-on" : r.done ? "is-past" : "";
+          const v = r.held ? "<td class='n h'>HELD</td>" : s.pre || s.post ? "<td class='n d'>·</td>" : `<td class='n'>${Math.round(s.v)}</td>`;
+          const dl = Math.round(r.dl);
+          return `<tr class="${cls}"><td class="${tr.type === "IC" ? "h" : ""}">${tr.id}</td><td class="d">${ST[tr.from].c}–${ST[tr.to].c}</td><td class="n">${s.pre ? "·" : s.km.toFixed(1)}</td>` +
+            `<td>${ST[r.e.i].c}</td><td class="n d">${hhmm(r.tp)}</td><td class="n">${hhmm(r.tf)}</td><td class="n ${dl > 3 ? "h" : dl <= 0 ? "d" : ""}">${dl > 0 ? "+" + dl : dl}</td>${v}</tr>`;
+        }).join("");
+    }
+
+    // conflicts
+    const tc = Math.max(0, (C1.t0 - now) * 60);
+    $("c-open").innerHTML = `3<span class="lo">/4</span>`;
+    $("c-in").innerHTML = `${pad(tc / 60)}<span class="lo">:${pad(tc % 60)}</span>`;
+    $("c-inl").textContent = `C1 in · ${hhmm(C1.t0)}`;
+    $("c-cost").innerHTML = `+${COST.A.d[0][1].toFixed(1)}<span class="unit">min</span>`;
+    if (iuEvery(1)) {
+      const rows = [
+        ["C1", hhmm(C1.t0), "HLM–VSL", "IC613 × R3414", "Single ln", "Open", "is-on"],
+        ["C2", hhmm(C2.ta), "VLC P3", "IC613 → IC616", `Turn ${Math.floor(C2.tb - C2.ta)}<${TURN_MIN}`, "Open", ""],
+        ["C3", hhmm(C3.t), "SNJ–VLE", "GC61207 × R3465", `Hdwy ${C3.h.toFixed(1)}`, "Open", ""],
+        ["C0", "14:05", "KSL", "IC613 × IC614", "Crossed", "Done", "past"],
+      ];
+      $("c-log").innerHTML = rows.map(([c, tm, pl, tr, k, st, cls]) => `<span class="${cls || "d"}">${c}</span><span class="${cls}">${tm}</span><span class="${cls}">${pl}</span><span class="${cls}">${tr}</span><span class="${cls || "d"}">${k}</span><span class="r ${cls || "d"}">${st}</span>`).join("");
+      const max = Math.max(...Object.values(COST).map((c) => c.pm));
+      $("c-opt").innerHTML = [["A", "Cross VSL · IC613 waits"], ["B", "Cross HLM · R3414 waits"], ["C", "Hold IC613 at MRU"]].map(([k, txt]) => {
+        const c = COST[k], on = k === "A" ? "is-on" : "", sum = c.d.reduce((a, d) => a + d[1], 0);
+        return `<span class="${on}">${k}</span><span class="${on}">${txt}</span><span class="r">+${sum.toFixed(1)}</span><span class="r">${Math.round(c.pm)}</span><span class="iu-meter ${on}" style="--v: ${c.pm / max}"></span>` +
+          `<span class="s">${c.d.slice(0, 3).map(([id, d]) => `${id} +${d.toFixed(1)}`).join(" · ")}</span>`;
+      }).join("");
+    }
+    drawZoom($("c-zoom"), now);
+    $("c-cycn").textContent = `${4182 + Math.floor(t / 5)} · 5 s`;
+
+    // interlocking
+    const ix = drawIxl($("x-map"), now, t);
+    $("x-occ").innerHTML = `${ix.occ}<span class="lo">/${ix.secs}</span>`;
+    $("x-routes").innerHTML = `${ix.routes}`;
+    $("x-kv").innerHTML = num(25.4 - (ix.amps[0] + ix.amps[1]) * .0021, 1, "kV");
+
+    // speed-distance
+    const sp = drawSpeed($("s-prof"), now, t), sv = sp.s;
+    $("s-v").innerHTML = num(sp.v, 1, "km/h");
+    $("s-lim").innerHTML = num(limitAt(sv.km), 0, "km/h");
+    const togo = Math.max(0, sv.km - ST[6].km);
+    $("s-to").innerHTML = num(togo, 2, "km");
+    $("s-tol").textContent = `To MRU · ${hhmm(arrAt(ACT.IC613, "MRU").arr)}`;
+    sv.t = now;
+    const pw = trainPower(ACT.IC613, sv) + .05 * Math.sin(t * 3.1);
+    setPar(0, pw / 6.4, pw.toFixed(2)); setPar(1, pw * 1000 / 25 / 300, Math.round(pw * 1000 / 25 + 4 * Math.sin(t * 2.3)));
+    setPar(2, .5 + .05 * Math.sin(t * .7), (25.3 - pw * .05 + .02 * Math.sin(t * 1.9)).toFixed(2)); setPar(3, 5 / 6, (5.0 + .01 * Math.sin(t * 1.3)).toFixed(2));
+    setPar(4, 486 / 800, "486"); const gr = (elev(sv.km - .1) - elev(sv.km + .1)) / .2; setPar(5, .5 + gr / 30, sgn(gr, 1));
+    $("s-progn").textContent = `${sv.km.toFixed(3).padStart(6, "0")} km`;
+  });</script>
+</body>
+</html>

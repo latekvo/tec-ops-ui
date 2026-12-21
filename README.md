@@ -5,7 +5,7 @@ A dense black instrument-panel UI style: hairlines, small uppercase mono labels,
 | Path | |
 |---|---|
 | `skill/` | The `instrument-ui` agent skill: the rules (`SKILL.md`), the CSS kit (`instrument.css`), canvas primitives (`viz.js`) and a demo |
-| `gallery/` | 18 designs on a pan/zoom canvas: open `gallery/index.html` (works from disk) |
+| `gallery/` | 19 designs on a pan/zoom canvas: open `gallery/index.html` (works from disk) |
 | `gifs/` | 50 fps recordings of every artboard |
 | `tools/capture.mjs` | Re-records the GIFs: `cd tools && npm install && node capture.mjs [slug ...]` (needs Chrome and ffmpeg) |
 
@@ -18,6 +18,7 @@ A dense black instrument-panel UI style: hairlines, small uppercase mono labels,
 ![Market terminal](gifs/market-terminal.gif)
 ![Agent swarm console](gifs/agent-console.gif)
 ![ICU monitor](gifs/icu-monitor.gif)
+![Rail dispatch](gifs/rail-dispatch.gif)
 
 ## Tools
 
