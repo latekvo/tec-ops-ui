@@ -8,7 +8,7 @@ A dense black instrument-panel UI style: hairlines, small uppercase mono labels,
 | `gallery/` | 20 designs on a pan/zoom canvas: open `gallery/index.html` (works from disk) |
 | `gifs/` | 50 fps recordings of every artboard |
 | `tools/capture.mjs` | Re-records the GIFs: `cd tools && npm install && node capture.mjs [slug ...]` (needs Chrome and ffmpeg) |
-| `tools/present.mjs` | Records `gallery/present.html`, a one-minute camera tour of the canvas, as `presentation.mp4` |
+| `tools/present.mjs` | Records `gallery/present.html`, a camera tour of every design, as `presentation.mp4` |
 
 **Use it:** copy `skill/` to `~/.config/opencode/skills/instrument-ui/` (or `~/.claude/skills/instrument-ui/`) and ask for this look. In a project, copy `instrument.css` and `viz.js` and put `class="iu"` on the root; every color, font and size is a token you can override.
 

@@ -9,10 +9,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body { background: #0c0c0c; }
   #stage { position: fixed; inset: 0; background-image: radial-gradient(#1f1f1f 1px, transparent 1.2px); background-size: 24px 24px; }
-  #board { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; gap: 260px; padding: 120px; }
-  .group-title { width: max-content; font: 300 150px/1 var(--font-num); color: var(--hi); letter-spacing: -.02em; margin-bottom: 50px; }
-  .group-title small { font: 400 32px/1 var(--font-mono); letter-spacing: var(--track); color: var(--dim); margin-left: 24px; text-transform: uppercase; }
-  .row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 110px 90px; }
+  #board { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; gap: 80px; padding: 120px; }
+  .row { display: flex; align-items: flex-start; gap: 90px; }
+  .stack { display: flex; flex-direction: column; gap: 40px; }
   .board { display: flex; flex-direction: column; gap: 14px; }
   .board-label { display: flex; gap: 18px; align-items: baseline; font-size: 24px; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
   .board-label .dim { color: var(--dim); }
@@ -25,11 +24,20 @@
 
 <script src="boards.js"></script>
 <script type="module">
-// A camera tour of the gallery canvas, played live or stepped frame by frame by tools/present.mjs (?capture).
-// Each step frames some boards ("*" = the whole canvas), reached by a fly (zoom out until both ends are in view,
-// pan, zoom in) or a slide (straight pan) of the given seconds, then holds. Boards are named like the GIFs: slug,
-// or slug-theme for a pinned theme. Within each group, boards are laid out in the order the script first shows
-// them. ?t=<seconds> starts live playback there.
+// A camera tour of the gallery boards, played live or stepped frame by frame by tools/present.mjs (?capture).
+// Boards are named like the GIFs: slug, or slug-theme for a pinned theme.
+
+// The canvas, top to bottom: centred rows, a nested list stacks boards in a column. Every board in boards.js
+// appears once. Four rows fill 16:9 best; ordering them along the tour keeps each move between neighbours.
+const ROWS = [
+  ["uav-workstation", "radio-telescope", "seismic-network", "log-explorer"],
+  ["run-tracker", "transit-board", "sleep-health", ["widget-l", "widget-m"], ["watch-chrono", "watch-vitals", "widget-s"], "ground-station", "market-terminal", "agent-console"],
+  ["sdr-bench", "settings", "weather-sounding", "rail-dispatch", "icu-monitor"],
+  ["icu-monitor-paper", "market-terminal-phosphor", "uav-workstation-night", "weather-sounding-paper", "transit-board-paper", "watch-chrono-night"],
+];
+
+// Each step frames some boards ("*" = all of them) and hides the rest, reached by a fly (slight zoom out, pan,
+// zoom in) or a slide (straight pan) of the given seconds, then holds. ?t=<seconds> starts live playback there.
 const SCRIPT = [
   { show: ["uav-workstation"], hold: 4 },
   { show: ["radio-telescope"], fly: 1, hold: 4 },
@@ -41,48 +49,63 @@ const SCRIPT = [
   { show: ["run-tracker", "transit-board"], slide: .5, hold: 1 },
   { show: ["run-tracker", "transit-board", "sleep-health"], slide: .5, hold: 1.5 },
 
-  { show: ["watch-chrono", "watch-vitals", "widget-s", "widget-m", "widget-l"], slide: .8, hold: 1.6 },
-  { show: ["ground-station"], fly: 1.2, hold: 1.4 },
-  { show: ["market-terminal"], fly: .7, hold: 1.4 },
-  { show: ["agent-console"], fly: .7, hold: 1.4 },
-  { show: ["icu-monitor"], fly: .7, hold: 1.4 },
-  { show: ["rail-dispatch"], fly: .7, hold: 1.4 },
-  { show: ["weather-sounding"], fly: .8, hold: 1.4 },
-  { show: ["settings"], fly: .7, hold: 1.4 },
-  { show: ["sdr-bench"], fly: .7, hold: 1.4 },
-  { show: ["icu-monitor-paper", "market-terminal-phosphor"], fly: 1, hold: 1.8 },
-  { show: ["transit-board-paper", "weather-sounding-paper", "uav-workstation-night", "watch-chrono-night"], slide: .8, hold: 1.8 },
-  { show: "*", fly: 1.5, hold: 3 },
+  { show: ["widget-l", "widget-m", "watch-chrono", "watch-vitals", "widget-s"], fly: 1, hold: 1.6 },
+  { show: ["ground-station"], fly: 1, hold: 1.6 },
+  { show: ["market-terminal"], fly: 1, hold: 1.6 },
+  { show: ["agent-console"], fly: 1, hold: 1.6 },
+  { show: ["icu-monitor"], fly: 1, hold: 1.6 },
+  { show: ["rail-dispatch"], fly: 1, hold: 1.6 },
+  { show: ["weather-sounding"], fly: 1, hold: 1.6 },
+  { show: ["settings"], fly: 1, hold: 1.6 },
+  { show: ["sdr-bench"], fly: 1, hold: 1.6 },
+  { show: ["icu-monitor-paper"], fly: 1, hold: 1.6 },
+  { show: ["market-terminal-phosphor"], fly: 1, hold: 1.6 },
+  { show: ["uav-workstation-night"], fly: 1, hold: 1.6 },
+  { show: ["weather-sounding-paper", "transit-board-paper", "watch-chrono-night"], fly: 1, hold: 1.6 },
+  { show: "*", fly: 2, hold: 3 },
 ];
-const PAD = 48; // screen px around framed boards
+const PAD = 40;  // screen px around framed boards
+const DIP = .2;  // how far a fly between boards zooms out, as a fraction of the wider end's view
 
 const q = new URLSearchParams(location.search), capture = q.has("capture");
 const RADIUS = (slug, h) => (slug.startsWith("watch") ? 44 : slug.startsWith("widget") ? 22 : h === 844 ? 52 : 0); // device corners, as in index.html
 
 // ---- canvas
 const board = document.getElementById("board");
-const order = SCRIPT.flatMap((s) => (s.show === "*" ? [] : s.show));
-const rank = (name) => (order.includes(name) ? order.indexOf(name) : order.length);
+const BOARDS = new Map(GROUPS.flatMap(([, , items]) => items).map(([slug, w, h, title, theme]) => {
+  const name = theme ? `${slug}-${theme}` : slug;
+  return [name, { name, slug, w, h, title, theme }];
+}));
 const tiles = [];
-for (const [group, meta, items] of GROUPS) {
-  const g = document.createElement("section");
-  g.innerHTML = `<div class="group-title">${group}<small>${meta}</small></div><div class="row"></div>`;
-  const list = items.map(([slug, w, h, title, theme]) => ({ name: theme ? `${slug}-${theme}` : slug, slug, w, h, title, theme }));
-  for (const t of list.sort((a, b) => rank(a.name) - rank(b.name))) {
-    t.el = document.createElement("div");
-    t.el.className = "board";
-    const src = `designs/${t.slug}.html?${capture ? "capture&" : ""}${t.theme ? `theme=${t.theme}` : ""}`;
-    t.el.innerHTML = `<div class="board-label"><span>${t.title}</span><span class="dim">${t.w} × ${t.h}</span></div>
-      <div class="frame" style="width:${t.w}px;height:${t.h}px;border-radius:${RADIUS(t.slug, t.h)}px"><iframe width="${t.w}" height="${t.h}" title="${t.title}" src="${src}"></iframe></div>`;
-    tiles.push(t);
-    g.querySelector(".row").append(t.el);
-  }
-  board.append(g);
+function tileEl(name) {
+  const t = BOARDS.get(name);
+  if (!t || t.el) throw new Error(`ROWS: "${name}" is ${t ? "placed twice" : "not in boards.js"}`);
+  t.el = document.createElement("div");
+  t.el.className = "board";
+  const src = `designs/${t.slug}.html?${capture ? "capture&" : ""}${t.theme ? `theme=${t.theme}` : ""}`;
+  t.el.innerHTML = `<div class="board-label"><span>${t.title}</span><span class="dim">${t.w} × ${t.h}</span></div>
+    <div class="frame" style="width:${t.w}px;height:${t.h}px;border-radius:${RADIUS(t.slug, t.h)}px"><iframe width="${t.w}" height="${t.h}" title="${t.title}" src="${src}"></iframe></div>`;
+  tiles.push(t);
+  return t.el;
 }
-for (const n of order) if (!tiles.some((t) => t.name === n)) throw new Error(`SCRIPT shows "${n}", which is not in boards.js`);
+for (const cells of ROWS) {
+  const row = document.createElement("div");
+  row.className = "row";
+  for (const cell of cells) {
+    if (!Array.isArray(cell)) { row.append(tileEl(cell)); continue; }
+    const stack = document.createElement("div");
+    stack.className = "stack";
+    stack.append(...cell.map(tileEl));
+    row.append(stack);
+  }
+  board.append(row);
+}
+const unplaced = [...BOARDS.values()].filter((t) => !t.el).map((t) => t.name);
+if (unplaced.length) throw new Error(`ROWS leaves out ${unplaced.join(", ")}`);
+for (const s of SCRIPT) for (const n of s.show === "*" ? [] : s.show) if (!BOARDS.has(n)) throw new Error(`SCRIPT shows "${n}", which is not in boards.js`);
 
-// labels in the bundled fonts set some board widths, so lay out once they load
-await Promise.all(["300 150px Inter", "24px 'JetBrains Mono'", "32px 'JetBrains Mono'"].map((f) => document.fonts.load(f)));
+// labels in the bundled fonts set some board widths, so measure once they load
+await Promise.all(["24px 'JetBrains Mono'"].map((f) => document.fonts.load(f)));
 
 // rects in board coordinates
 const rectOf = (el) => { const b = board.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }; };
@@ -90,23 +113,12 @@ const union = (rs) => {
   const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
   return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
 };
-const content = () => union([...board.querySelectorAll(".group-title, .board")].map(rectOf));
-const fit = (r) => Math.min((innerWidth - 2 * PAD) / r.w, (innerHeight - 2 * PAD) / r.h); // zoom that frames r
-
-// the canvas width that shows the whole canvas largest
-let best = null;
-for (let w = 3000; w <= 16000; w += 10) {
-  board.style.width = `${w}px`;
-  const z = fit(content());
-  if (!best || z > best.z) best = { w, z };
-}
-board.style.width = `${best.w}px`;
-const ALL = content();
 for (const t of tiles) { t.rect = rectOf(t.el); t.frameRect = rectOf(t.el.querySelector(".frame")); }
 
 // ---- camera: a pose is the centre (x, y) and visible width w, in board coordinates
 function frameOf(show) {
-  const r = show === "*" ? ALL : union(show.map((n) => tiles.find((t) => t.name === n).rect)), z = fit(r);
+  const r = union(show === "*" ? tiles.map((t) => t.rect) : show.map((n) => BOARDS.get(n).rect));
+  const z = Math.min((innerWidth - 2 * PAD) / r.w, (innerHeight - 2 * PAD) / r.h);
   return { x: r.x + r.w / 2, y: r.y + r.h / 2, w: innerWidth / z };
 }
 function apply(p) {
@@ -117,12 +129,13 @@ function apply(p) {
 const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const slide = (a, b) => (t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w * (b.w / a.w) ** t });
 // van Wijk & Nuij, "Smooth and efficient zooming and panning" (as d3.interpolateZoom), with the curvature rho
-// that zooms out no further than the view holding both ends, so flies into and out of the overview don't overshoot
+// that zooms out by DIP at most, and never past the view holding both ends (flies into and out of the overview)
 function fly(a, b) {
   const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ar = innerWidth / innerHeight;
   if (d < 1e-3) return slide(a, b);
   const span = (c0, c1, h0, h1) => Math.max(c0 + h0, c1 + h1) - Math.min(c0 - h0, c1 - h1);
   const both = Math.max(span(a.x, b.x, a.w / 2, b.w / 2), span(a.y, b.y, a.w / ar / 2, b.w / ar / 2) * ar);
+  const limit = Math.min(both, Math.max(a.w, b.w) * (1 + DIP));
   const path = (rho) => {
     const r2 = rho * rho;
     const r0 = -Math.asinh((b.w * b.w - a.w * a.w + r2 * r2 * d * d) / (2 * a.w * r2 * d));
@@ -130,7 +143,7 @@ function fly(a, b) {
     return { rho, r0, S: (r1 - r0) / rho, widest: r0 < 0 && r1 > 0 ? a.w * Math.cosh(r0) : Math.max(a.w, b.w) };
   };
   let lo = .01, hi = 4;
-  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (path(m).widest <= both) lo = m; else hi = m; }
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (path(m).widest <= limit) lo = m; else hi = m; }
   const { rho, r0, S } = path(lo);
   return (t) => {
     const s = t * S, u = (a.w / (rho * rho * d)) * (Math.cosh(r0) * Math.tanh(rho * s + r0) - Math.sinh(r0));
@@ -143,20 +156,22 @@ const steps = [];
 let end = 0, from = null;
 for (const s of SCRIPT) {
   const to = frameOf(s.show), move = from ? (s.fly ?? s.slide ?? 0) : 0;
-  steps.push({ start: end, move, to, path: move ? (s.fly != null ? fly : slide)(from, to) : null });
+  const shown = (t) => s.show === "*" || s.show.includes(t.name);
+  steps.push({ start: end, move, to, shown, was: steps.at(-1)?.shown ?? shown, path: move ? (s.fly != null ? fly : slide)(from, to) : null });
   end += move + s.hold;
   from = to;
 }
-function poseAt(t) {
-  const s = steps.findLast((s) => s.start <= t), u = (t - s.start) / s.move;
-  return s.path && u < 1 ? s.path(ease(u)) : s.to;
-}
-// Shows the tour at t seconds; returns the indices of the tiles (= iframes, in document order) on screen.
+const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+// Shows the tour at t seconds: boards leaving the shot fade out over the second half of a move, boards joining
+// it fade in over the first. Returns the indices of the tiles (= iframes, in document order) on screen.
 function show(t) {
-  const p = poseAt(t), z = apply(p), ox = innerWidth / 2 - p.x * z, oy = innerHeight / 2 - p.y * z;
+  const s = steps.findLast((s) => s.start <= t), u = s.path ? Math.min(1, (t - s.start) / s.move) : 1;
+  const p = u < 1 ? s.path(ease(u)) : s.to, z = apply(p), ox = innerWidth / 2 - p.x * z, oy = innerHeight / 2 - p.y * z;
   return tiles.flatMap((tile, i) => {
+    const was = s.was(tile), is = s.shown(tile), o = was && is ? 1 : is ? smooth(2 * u) : was ? smooth(2 - 2 * u) : 0;
+    tile.el.style.opacity = o;
     const r = tile.frameRect, l = ox + r.x * z, top = oy + r.y * z;
-    return l < innerWidth && top < innerHeight && l + r.w * z > 0 && top + r.h * z > 0 ? [i] : [];
+    return o > 0 && l < innerWidth && top < innerHeight && l + r.w * z > 0 && top + r.h * z > 0 ? [i] : [];
   });
 }
 window.present = { duration: end, show };
