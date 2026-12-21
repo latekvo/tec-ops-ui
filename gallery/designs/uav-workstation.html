@@ -1,0 +1,769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>UAV control station</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 372px minmax(0, 1fr) 420px; grid-template-rows: 516px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  body > .iu-panel { min-height: 0; overflow: hidden; }
+  #fly { grid-column: 1; grid-row: 1; }
+  #cam { grid-column: 2; grid-row: 1; }
+  #map { grid-column: 3; grid-row: 1; }
+  #tlm { grid-column: 1; grid-row: 2; }
+  #trk { grid-column: 2; grid-row: 2; }
+  #atc { grid-column: 3; grid-row: 2; }
+  .iu-viz > .iu-chip.tl { top: 6px; left: 6px; }
+  .iu-viz > .iu-chip.tr { top: 6px; right: 6px; }
+  .iu-viz > .iu-chip.bl { bottom: 6px; left: 6px; }
+  .iu-viz > .iu-chip.br { bottom: 6px; right: 6px; }
+  .iu-table td { padding-top: 1px; padding-bottom: 0; line-height: 14px; }
+  .iu-log { line-height: 13px; }
+  .iu-log > .is-open { color: var(--hi) !important; }
+  #s-tab td:first-child { color: var(--hi); }
+  #s-tab tr.is-on td { color: var(--accent); }
+</style>
+</head>
+<body class="iu">
+
+  <!-- flight -->
+  <article class="iu-panel" id="fly">
+    <header class="iu-head">Flight attitude</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Ground speed</span><span class="iu-num" id="f-gs">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Height AGL</span><span class="iu-num" id="f-agl">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Wind</span><span class="iu-num">270<span class="lo">/14</span></span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="f-pfd"></canvas></div>
+    <div class="iu-params">
+      <div class="iu-param" id="f-roll"><span class="k">Roll</span><span class="v"></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="f-pitch"><span class="k">Pitch</span><span class="v"></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="f-rate"><span class="k">Turn</span><span class="v"></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="f-drift"><span class="k">Drift</span><span class="v"></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="f-aoa"><span class="k">AoA</span><span class="v"></span><span class="iu-track"></span></div>
+      <div class="iu-param" id="f-g"><span class="k">Load</span><span class="v"></span><span class="iu-track"></span></div>
+    </div>
+    <div class="iu-seg"><button>Manual</button><button>Hdg</button><button>Nav</button><button class="is-on">Loiter</button></div>
+    <dl class="iu-tblock"><div><dt>Aircraft</dt><dd>KS31</dd></div><div><dt>Orbit</dt><dd>K7 · CW</dd></div><div><dt>Lap</dt><dd id="f-lapn">04 · 00%</dd></div><div><dt>Sheet</dt><dd>1/6</dd></div><div><dt>Id</dt><dd>PFD-1</dd></div></dl>
+  </article>
+
+  <!-- sensor -->
+  <article class="iu-panel" id="cam">
+    <header class="iu-head">EO/IR turret</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Slant range</span><span class="iu-num" id="c-sr">0</span></div>
+      <div class="iu-metric"><span class="iu-label">LOS bearing</span><span class="iu-num" id="c-brg">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Depression</span><span class="iu-num" id="c-dep">0</span></div>
+      <div class="iu-metric"><span class="iu-label">HFOV · zoom ×8.6</span><span class="iu-num">7<span class="lo">.0</span><span class="unit">deg</span></span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="c-img"></canvas><canvas id="c-over"></canvas>
+      <span class="iu-chip tl">IR white-hot · NFOV · AGC</span><span class="iu-chip tr" id="c-corr">Trk corr 0.94</span>
+      <span class="iu-chip bl" id="c-geo">K7 4182 6315</span><span class="iu-chip br" id="c-rec">Rec 30 Hz</span></div>
+    <div class="iu-row" style="align-items: center">
+      <div class="iu-seg is-ink" style="flex: 0 0 236px"><button>EO</button><button class="is-on">IR WH</button><button>IR BH</button><button>Fused</button></div>
+      <div class="iu-params">
+        <div class="iu-param" style="--v: .62"><span class="k">Gain</span><span class="v">1.6</span><span class="iu-track"></span></div>
+        <div class="iu-param" id="c-lvl"><span class="k">Level</span><span class="v">42</span><span class="iu-track"></span></div>
+        <div class="iu-param" id="c-foc"><span class="k">Focus</span><span class="v">2.4</span><span class="iu-track"></span></div>
+      </div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Tracking</dt><dd>T-03</dd></div><div><dt>Gimbal</dt><dd id="c-gimbal">Az +090.0 · El -52.0</dd></div><div><dt>Sheet</dt><dd>2/6</dd></div><div><dt>Id</dt><dd>EOIR-1</dd></div></dl>
+  </article>
+
+  <!-- tactical map -->
+  <article class="iu-panel" id="map">
+    <header class="iu-head">Tactical map</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Orbit · CW</span><span class="iu-num">1<span class="lo">.20</span><span class="unit">km</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Lap time</span><span class="iu-num" id="m-lap">0</span></div>
+      <div class="iu-metric"><span class="iu-label">UAV to T-03</span><span class="iu-num" id="m-rng">0</span></div>
+    </div>
+    <div class="iu-viz is-fill"><canvas id="m-base"></canvas><canvas id="m-over"></canvas><span class="iu-chip tl">Grid 1 km · north up</span></div>
+    <nav class="iu-ttabs"><button class="is-on">Tracks</button><button>Terrain</button><button>Airspace</button><button>Coverage</button><span style="margin-left: auto" class="iu-dim" id="m-cur">Orbit K7 4182 6312</span></nav>
+    <dl class="iu-tblock"><div><dt>Sector</dt><dd>K7</dd></div><div><dt>Scale</dt><dd>1:25 000</dd></div><div><dt>Coverage</dt><dd id="m-covn">00% · 10 min</dd></div><div><dt>Sheet</dt><dd>3/6</dd></div><div><dt>Id</dt><dd>MAP-K7</dd></div></dl>
+  </article>
+
+  <!-- telemetry -->
+  <article class="iu-panel" id="tlm">
+    <header class="iu-head">Telemetry link A</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Engine</span><span class="iu-num" id="t-rpm">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Fuel</span><span class="iu-num" id="t-fuel">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Endurance</span><span class="iu-num" id="t-end">0</span></div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-section"><div class="iu-section-head"><span>Alt · 2 min</span><span id="t-alt">ft</span></div><div class="iu-viz" style="--h: 74px"><canvas id="t-altc"></canvas></div></div>
+      <div class="iu-section"><div class="iu-section-head"><span>C2 RSSI · 2 min</span><span id="t-rssi">dBm</span></div><div class="iu-viz" style="--h: 74px"><canvas id="t-rssic"></canvas></div></div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-meters" id="t-m1"></div>
+      <div class="iu-meters" id="t-m2"></div>
+    </div>
+    <div class="iu-matrix" style="--cols: 6">
+      <span class="h"></span><span class="h">FCC</span><span class="h">IMU</span><span class="h">GNSS</span><span class="h">ADS-B</span><span class="h">XPDR</span><span class="h">Datalink</span>
+      <span class="r">A</span><span>OK</span><span>OK</span><span>17 SV</span><span>OUT</span><span>ALT</span><span>LOS</span>
+      <span class="r">B</span><span>STBY</span><span>OK</span><span>15 SV</span><span>IN 4</span><span>STBY</span><span>SAT</span>
+    </div>
+    <dl class="iu-tblock"><div><dt>Frame</dt><dd>50 Hz</dd></div><div><dt>Down</dt><dd id="t-rate">4.21 Mbps</dd></div><div><dt>Loss</dt><dd id="t-loss">0.02%</dd></div><div><dt>Sheet</dt><dd>4/6</dd></div><div><dt>Id</dt><dd>TLM-A</dd></div></dl>
+  </article>
+
+  <!-- ground signatures -->
+  <article class="iu-panel" id="trk">
+    <header class="iu-head">Ground signatures</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Tracks</span><span class="iu-num">8</span></div>
+      <div class="iu-metric"><span class="iu-label">Locked</span><span class="iu-num">T-<span class="lo">03</span></span></div>
+      <div class="iu-metric"><span class="iu-label">In FOV</span><span class="iu-num" id="s-fov">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Classified</span><span class="iu-num">7<span class="lo">/8</span></span></div>
+    </div>
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Signature chips · heading up</span><span>ΔT vs background</span></div>
+      <div class="iu-viz" style="--h: 54px"><canvas id="s-chips"></canvas></div>
+    </div>
+    <table class="iu-table" id="s-tab"></table>
+    <dl class="iu-tblock"><div><dt>Sensors</dt><dd>MTI + IR</dd></div><div><dt>Scan</dt><dd id="s-scann">0000 · 6 s</dd></div><div><dt>Sheet</dt><dd>5/6</dd></div><div><dt>Id</dt><dd>TRK-08</dd></div></dl>
+  </article>
+
+  <!-- ATC -->
+  <article class="iu-panel" id="atc">
+    <header class="iu-head">Area control K</header>
+    <div class="iu-metrics">
+      <div class="iu-metric"><span class="iu-label">Squawk</span><span class="iu-num">4271<span class="unit">alt</span></span></div>
+      <div class="iu-metric"><span class="iu-label">Cleared</span><span class="iu-num">8000<span class="unit">ft</span></span></div>
+      <div class="iu-metric"><span class="iu-label" id="a-tal">Traffic advisory</span><span class="iu-num" id="a-ta">0</span></div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-viz" style="--h: 128px; flex: 0 0 128px"><canvas id="a-scope"></canvas></div>
+      <div class="iu-section"><div class="iu-section-head"><span>Traffic · ADS-B</span><span>Hdg up · 8 NM</span></div><table class="iu-table" id="a-tab"></table></div>
+    </div>
+    <div class="iu-section"><div class="iu-section-head"><span>Clearances · voice + CPDLC</span><span>UTC · msg · state</span></div><div class="iu-log" id="a-log"></div></div>
+    <dl class="iu-tblock"><div><dt>Freq</dt><dd>128.350</dd></div><div><dt>Next report</dt><dd id="a-next">0000Z · 00:00</dd></div><div><dt>Sheet</dt><dd>6/6</dd></div><div><dt>Id</dt><dd>XPDR-A</dd></div></dl>
+  </article>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const D2R = Math.PI / 180, R2D = 180 / Math.PI, TAU = Math.PI * 2, FT = 3.28084, KT = 1.94384, NM = 1852;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const pad = (n, k = 2) => String(Math.floor(n)).padStart(k, "0");
+  const wrap360 = (a) => ((a % 360) + 360) % 360;
+  const wrap180 = (a) => wrap360(a + 180) - 180;
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+  const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const vnoise = (x, y, s = 0) => { const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+    return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv; };
+  const T0 = 13 * 3600 + 6 * 60 + 58; // UTC on page load
+  const hm = (s) => { s = ((s % 86400) + 86400) % 86400; return pad(s / 3600) + pad((s / 60) % 60); };
+  const hms = (s) => { s = ((s % 86400) + 86400) % 86400; return `${pad(s / 3600)}:${pad((s / 60) % 60)}:${pad(s % 60)}`; };
+  const num = (v, d, unit = "") => { const s = Math.abs(v).toFixed(d), [i, f] = s.split("."), sg = v < 0 && +s ? "-" : "";
+    return `${sg}${i}${f ? `<span class="lo">.${f}</span>` : ""}${unit ? `<span class="unit">${unit}</span>` : ""}`; };
+  const NUMF = getComputedStyle(document.body).getPropertyValue("--font-num").trim();
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+  const ramp = (p, n, to = "hi") => { const a = viz.rgb(p.bg), b = viz.rgb(p[to]); return Array.from({ length: n }, (_, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k / (n - 1)))); };
+
+  // ---------- world: metres, x east, y north; local grid K7 is E 41820 + x, N 63000 + y ----------
+  const ELEV = 360; // terrain, m MSL
+  const grid = (x, y) => `${pad((41820 + x) / 10, 4)} ${pad((63000 + y) / 10, 4)}`;
+  function mkPath(pts, closed = false) {
+    const P = closed ? [...pts, pts[0]] : pts.slice(), L = [0];
+    for (let i = 1; i < P.length; i++) L.push(L[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    return { P, L, len: L[L.length - 1], closed };
+  }
+  function along(path, s) { // position and compass heading at distance s
+    const { P, L, len } = path;
+    s = path.closed ? ((s % len) + len) % len : clamp(s, 0, len);
+    let lo = 0, hi = L.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= s) lo = m; else hi = m; }
+    const f = (s - L[lo]) / (L[hi] - L[lo] || 1), a = P[lo], b = P[hi];
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, Math.atan2(b[0] - a[0], b[1] - a[1]) * R2D];
+  }
+  const V = [0, 150]; // village centre
+  const ringR = (a) => 440 * (1 + .07 * Math.sin(3 * a + .5) + .04 * Math.sin(5 * a));
+  const ringPt = (a, off = 0) => { const r = ringR(a) + off; return [V[0] + r * Math.cos(a), V[1] + .8 * r * Math.sin(a)]; };
+  const villageD = (x, y) => Math.hypot(x - V[0], (y - V[1]) / .8);
+  const RING = mkPath(Array.from({ length: 120 }, (_, i) => ringPt(i / 120 * TAU)), true);
+  const HWY = mkPath([[-3400, -700], [-1800, -520], [-600, -420], [300, -470], [1500, -700], [3400, -560]]);
+  const MAIN = mkPath([[-425, 158], [-150, 154], [160, 146], [452, 140]]);
+  const NS = mkPath([[12, -452], [14, -150], [24, 200], [30, 494]]);
+  const SIDE = mkPath([[30, 494], [300, 900], [650, 1350], [1050, 1950]]);
+  const FARM = mkPath([[-425, 150], [-800, 330], [-1250, 560], [-1900, 700]]);
+  const RIVER = mkPath([[-2800, 1500], [-1500, 1150], [-800, 1250], [-200, 1050], [400, 1200], [1300, 950], [2800, 1150]]);
+  const ROADS = [[HWY, 5.5, .64], [RING, 3.6, .6], [MAIN, 3, .58], [NS, 3.2, .6], [SIDE, 3, .58], [FARM, 2, .46]];
+  const segsOf = (path, w, v) => path.P.slice(1).map((b, i) => { const a = path.P[i];
+    return { ax: a[0], ay: a[1], bx: b[0], by: b[1], l2: (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1, w2: w * w, v,
+      x0: Math.min(a[0], b[0]) - w, x1: Math.max(a[0], b[0]) + w, y0: Math.min(a[1], b[1]) - w, y1: Math.max(a[1], b[1]) + w }; });
+  const ROADSEGS = ROADS.flatMap(([p, w, v]) => segsOf(p, w, v)), RIVSEGS = segsOf(RIVER, 19, 0);
+  const cull = (segs, x0, y0, x1, y1) => segs.filter((s) => s.x1 > x0 && s.x0 < x1 && s.y1 > y0 && s.y0 < y1);
+  const segD2 = (x, y, s) => { const dx = s.bx - s.ax, dy = s.by - s.ay; let u = ((x - s.ax) * dx + (y - s.ay) * dy) / s.l2; u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const ex = s.ax + dx * u - x, ey = s.ay + dy * u - y; return ex * ex + ey * ey; };
+
+  // buildings: one per 34 m cell of a grid turned 12°, denser toward the centre, clear of roads
+  const BA = .21, bc = Math.cos(BA), bs = Math.sin(BA), CELL = 34, BN = 40, BGRID = new Int16Array(BN * BN).fill(-1), BLD = [];
+  for (let i = -20; i < 20; i++) for (let j = -20; j < 20; j++) {
+    const w = 8 + 9 * hash(i, j, 8), h = 7 + 6 * hash(i, j, 9);
+    const qx = (i + .5) * CELL + (hash(i, j, 10) - .5) * (CELL - w - 4), qy = (j + .5) * CELL + (hash(i, j, 11) - .5) * (CELL - h - 4);
+    const x = V[0] + qx * bc - qy * bs, y = V[1] + qx * bs + qy * bc, d = villageD(x, y);
+    if (hash(i, j, 7) > (d < 330 ? .8 : d < 560 ? .8 * (560 - d) / 230 : 0)) continue;
+    const clear = Math.hypot(w, h) / 2 + 3;
+    if (ROADS.some(([p, rw]) => segsOf(p, rw, 0).some((s) => segD2(x, y, s) < (clear + rw) ** 2))) continue;
+    const ch = hash(i, j, 13);
+    BGRID[(i + 20) * BN + (j + 20)] = BLD.length;
+    BLD.push({ qx, qy, w, h, x, y, heat: .46 + .22 * hash(i, j, 12), chim: ch < .5 ? [(ch < .25 ? 1 : -1) * (w / 2 - 1.4), (hash(i, j, 14) - .5) * (h - 3)] : null });
+  }
+  function building(x, y) {
+    const dx = x - V[0], dy = y - V[1], qx = dx * bc + dy * bs, qy = -dx * bs + dy * bc;
+    const i = Math.floor(qx / CELL) + 20, j = Math.floor(qy / CELL) + 20;
+    if (i < 0 || j < 0 || i >= BN || j >= BN) return -1;
+    const k = BGRID[i * BN + j];
+    if (k < 0) return -1;
+    const b = BLD[k], lx = qx - b.qx, ly = qy - b.qy;
+    if (Math.abs(lx) > b.w / 2 || Math.abs(ly) > b.h / 2) return -1;
+    if (b.chim && (lx - b.chim[0]) ** 2 + (ly - b.chim[1]) ** 2 < .45) return .96;
+    if (Math.abs(ly) < .4) return b.heat + .1; // ridge
+    return b.heat + (ly > 0 ? .05 : -.04);     // sun side of a pitched roof
+  }
+
+  // fields: parcels on a grid turned 20°, ploughed stripes or grass, hedgerows on some edges
+  const FA = .35, fc = Math.cos(FA), fs = Math.sin(FA), PW = 150, PH = 96;
+  const toParcel = (x, y) => [x * fc + y * fs, -x * fs + y * fc];
+  const fromParcel = (px, py) => [px * fc - py * fs, px * fs + py * fc];
+  const [TPX, TPY] = toParcel(-820, -260), TI = Math.floor(TPX / PW), TJ = Math.floor(TPY / PH); // the tractor's parcel
+  const isForest = (x, y) => vnoise(x / 300 + 11, y / 300 - 4, 9) > .64 && villageD(x, y) > 650;
+  function field(x, y) {
+    const [px, py] = toParcel(x, y), i = Math.floor(px / PW), j = Math.floor(py / PH), lx = px - i * PW, ly = py - j * PH;
+    const tractor = i === TI && j === TJ;
+    if (!tractor && isForest(x, y)) { const c = vnoise(x / 3.5, y / 3.5, 10); return .13 + .2 * c * c; }
+    const h1 = hash(i, j, 1), h2 = hash(i, j, 2);
+    if (Math.min(lx, PW - lx, ly, PH - ly) < 3.2) {
+      const hedge = lx < 3.2 || PW - lx < 3.2 ? hash(i + (lx > PW / 2), j, 3) : hash(i, j + (ly > PH / 2), 4);
+      if (hedge > .5) { const n = vnoise(x / 2.6, y / 2.6, 5); if (n > .35) return .2 + .14 * n; }
+    }
+    let v = .34 + .16 * h1 + .05 * (vnoise(x / 45, y / 45, 6) - .5);
+    if (tractor) v += .06 * Math.sin(lx * TAU / 6);
+    else if (h2 > .3) v += .05 * Math.sin((h1 > .5 ? lx : ly) * TAU / (3 + 5 * hash(i, j, 7)));
+    else v += .05 * (vnoise(x / 3, y / 3, 8) - .5);
+    return v;
+  }
+  function ground(x, y, segs, rsegs) {
+    let rv = 0, best = 1e9;
+    for (let k = 0; k < segs.length; k++) { const s = segs[k], d2 = segD2(x, y, s); if (d2 < s.w2 && d2 < best) { best = d2; rv = s.v; } }
+    if (rv) return rv + .03 * (vnoise(x / 2, y / 2, 12) - .5);
+    const b = building(x, y);
+    if (b >= 0) return b;
+    for (let k = 0; k < rsegs.length; k++) { const d2 = segD2(x, y, rsegs[k]); if (d2 < 361) return d2 < 169 ? .07 + .03 * vnoise(x / 7, y / 2.5, 13) : .3; }
+    if (villageD(x, y) < 470) { const n = vnoise(x / 6, y / 6, 15); return n > .7 ? .2 + .4 * (n - .7) : .37 + .06 * vnoise(x / 9, y / 9, 14); }
+    return field(x, y);
+  }
+
+  // ---------- ground tracks ----------
+  const SHOULDER = mkPath(Array.from({ length: 24 }, (_, i) => ringPt(1.12 + i * .02, 8)));
+  const PLOW = (() => { // tractor rows along the parcel's short side, back along the headland
+    const pts = [];
+    for (let k = 0; k < 23; k++) { const lx = 8 + 6 * k, [a, b] = k % 2 ? [PH - 8, 8] : [8, PH - 8]; pts.push([lx, a], [lx, b]); }
+    return mkPath(pts.map(([lx, ly]) => fromParcel(TI * PW + lx, TJ * PH + ly)), true);
+  })();
+  const T05 = (() => { const [x, y] = ringPt(.98, 14), [a, b] = [ringPt(.97), ringPt(.99)]; return [x, y, Math.atan2(b[0] - a[0], b[1] - a[1]) * R2D]; })();
+  const TRACKS = [
+    { id: "T-01", cls: "VEH", kind: "veh", path: HWY, mode: "wrap", s0: 2600, v: 24, born: -412, conf: .91, dT: 9.1 },
+    { id: "T-02", cls: "VEH", kind: "veh", path: HWY, mode: "wrap", s0: 4300, v: -21, born: -95, conf: .86, dT: 8.4 },
+    { id: "T-03", cls: "VEH", kind: "veh", path: RING, mode: "wrap", s0: RING.len * .55 / TAU, v: 9.5, born: -1847, conf: .94, dT: 9.6 },
+    { id: "T-04", cls: "PER×3", kind: "per", labelLeft: true, path: SHOULDER, mode: "ping", s0: 40, v: 1.3, born: -640, conf: .78, dT: 6.2 },
+    { id: "T-05", cls: "TRUCK", kind: "truck", fixed: T05, born: -2210, conf: .97, dT: 7.3 },
+    { id: "T-06", cls: "VEH", kind: "veh", path: SIDE, mode: "stop", s0: 300, v: 11, born: -233, conf: .83, dT: 8.8 },
+    { id: "T-07", cls: "MACH", kind: "mach", path: PLOW, mode: "wrap", s0: 900, v: 2.6, born: -3120, conf: .9, dT: 11.8 },
+    { id: "T-08", cls: "?", kind: "heat", fixed: [520, -150, 0], born: -905, conf: .52, dT: 24.5 },
+  ];
+  const SEL = 2;
+  function trackAt(tr, t) {
+    if (tr.fixed) return { x: tr.fixed[0], y: tr.fixed[1], hdg: tr.fixed[2] };
+    const L = tr.path.len, w = TAU / 40;
+    let s = tr.s0 + tr.v * (tr.mode === "stop" ? t + Math.sin(w * t) / w : t), flip = false;
+    if (tr.mode === "wrap") { s = ((s % L) + L) % L; flip = tr.v < 0; }
+    else { const u = ((s % (2 * L)) + 2 * L) % (2 * L); flip = u > L; s = flip ? 2 * L - u : u; }
+    const [x, y, h] = along(tr.path, s);
+    return { x, y, hdg: wrap360(h + (flip ? 180 : 0)) };
+  }
+  const SIZE = { veh: [4.6, 1.9], truck: [7.6, 2.4], mach: [4.2, 2.2] };
+  function objectsAt(states, t) {
+    const out = [];
+    TRACKS.forEach((tr, k) => {
+      const st = states[k], sh = Math.sin(st.hdg * D2R), ch = Math.cos(st.hdg * D2R);
+      if (tr.kind === "per") for (const [a, c] of [[0, 0], [-1.6, .9], [-3.1, -.5]]) out.push({ kind: "per", x: st.x + a * sh + c * ch, y: st.y + a * ch - c * sh, r2: .4 });
+      else if (tr.kind === "heat") out.push({ kind: "heat", x: st.x, y: st.y, r2: 100, flick: vnoise(t * 2.3, 0, 31) });
+      else { const [L, W] = SIZE[tr.kind], trail = tr.fixed ? 0 : tr.kind === "mach" ? 0 : 16;
+        out.push({ kind: tr.kind, x: st.x, y: st.y, sh, ch, L, W, trail, r2: (L / 2 + trail + 1.5) ** 2 }); }
+    });
+    return out;
+  }
+  function objects(x, y, v, objs) {
+    for (let k = 0; k < objs.length; k++) {
+      const o = objs[k], dx = x - o.x, dy = y - o.y, d2 = dx * dx + dy * dy;
+      if (d2 > o.r2) continue;
+      if (o.kind === "per") { if (d2 < .1) return .97; v = Math.max(v, .7); continue; }
+      if (o.kind === "heat") { const d = Math.sqrt(d2); if (d < 2.2) return .9 + .1 * o.flick; v += .32 * (1 - d / 10) ** 2; continue; }
+      const lx = dx * o.sh + dy * o.ch, ly = dx * o.ch - dy * o.sh, hl = o.L / 2, hw = o.W / 2, aly = Math.abs(ly);
+      if (lx > -hl && lx < hl && aly < hw) {
+        if (o.kind === "mach") {
+          if ((lx - hl + .9) ** 2 + (ly - hw + .4) ** 2 < .08) return 1; // exhaust stack
+          if (lx < -hl + 1.4 && aly > hw - .5) return .88;              // rear wheels
+          return lx > hl - 1.6 ? .9 : .62;
+        }
+        if (lx > hl - 1.2) return .98;                                   // engine
+        if (lx > hl - 2) return .5;                                      // windscreen
+        if (aly > hw - .3 && Math.abs(Math.abs(lx) - hl * .62) < .35) return .93; // tyres
+        return o.kind === "truck" ? .6 + .04 * (aly < .3) : .76 + .05 * lx / hl;
+      }
+      if (lx > hl && lx < hl + 1.2 && aly < hw + .5 && o.kind !== "mach") v = Math.max(v, .62); // engine bloom
+      if (o.trail && lx < -hl && lx > -hl - o.trail && Math.abs(aly - hw * .72) < .32) v += .14 * (1 + (lx + hl) / o.trail); // warm tyre tracks
+    }
+    return v;
+  }
+
+  // ---------- aircraft: clockwise orbit at constant TAS in a west wind; ground speed sets the bank ----------
+  const OC = [0, 120], ORAD = 1200, TAS = 50, WIND = [7.2, 0], TH0 = -2.3, ON = 720, GCS = [-9000, -6000];
+  const gsAt = (th) => { const tx = Math.sin(th), ty = -Math.cos(th), wt = WIND[0] * tx + WIND[1] * ty, wn = WIND[0] * Math.cos(th) + WIND[1] * Math.sin(th); return wt + Math.sqrt(TAS * TAS - wn * wn); };
+  const ORB_T = new Float64Array(ON + 1);
+  for (let k = 0; k < ON; k++) ORB_T[k + 1] = ORB_T[k] + (ORAD * TAU / ON) / gsAt(TH0 - TAU * (k + .5) / ON);
+  const LAP = ORB_T[ON];
+  function uav(t) {
+    const lap = Math.floor(t / LAP), r = t - lap * LAP;
+    let lo = 0, hi = ON;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ORB_T[m] <= r) lo = m; else hi = m; }
+    const frac = (lo + (r - ORB_T[lo]) / (ORB_T[hi] - ORB_T[lo])) / ON, th = TH0 - TAU * frac;
+    const gs = gsAt(th), tx = Math.sin(th), ty = -Math.cos(th), ax = gs * tx - WIND[0], ay = gs * ty - WIND[1];
+    const trk = wrap360(Math.atan2(tx, ty) * R2D), hdg = wrap360(Math.atan2(ax, ay) * R2D);
+    const roll = Math.atan(TAS * gs / ORAD / 9.81) * R2D + 1.1 * Math.sin(1.3 * t) + .5 * Math.sin(2.9 * t + 1) + .25 * Math.sin(5.3 * t + 2);
+    const alt = 8000 + 14 * Math.sin(.21 * t) + 5 * Math.sin(.93 * t + 1);
+    return { x: OC[0] + ORAD * Math.cos(th), y: OC[1] + ORAD * Math.sin(th), gs, trk, hdg, roll, alt, lap: lap + 4, frac,
+      pitch: 2.4 + .5 * Math.sin(.9 * t + .3) + .25 * Math.sin(2.3 * t),
+      vs: (14 * .21 * Math.cos(.21 * t) + 5 * .93 * Math.cos(.93 * t + 1)) * 60,
+      ias: TAS * KT * .885 + 1.2 * Math.sin(.8 * t) + .5 * Math.sin(2.1 * t),
+      aoa: 3.6 + .4 * Math.sin(.9 * t + .3), g: 1 / Math.cos(roll * D2R) + .03 * Math.sin(3.7 * t),
+      hagl: alt / FT - ELEV, rate: gs / ORAD * R2D, drift: wrap180(trk - hdg) };
+  }
+
+  // ---------- sensor: gimbal tracks T-03 with a little lag and jitter; ray-cast each pixel onto the ground ----------
+  const HFOV = 7;
+  function camera(s, aim, w, h) {
+    const P = [s.x, s.y, s.hagl], f = norm([aim[0] - P[0], aim[1] - P[1], -P[2]]), r = norm([f[1], -f[0], 0]);
+    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const th = Math.tan(HFOV / 2 * D2R), tv = th * h / w;
+    const proj = (x, y, z = 0) => { const v = [x - P[0], y - P[1], z - P[2]], zc = dot(v, f); if (zc <= 0) return null;
+      return [(dot(v, r) / zc / th + 1) / 2 * w, (1 - dot(v, u) / zc / tv) / 2 * h, zc]; };
+    const ray = (px, py) => { const a = (2 * px / w - 1) * th, b = (1 - 2 * py / h) * tv, d = [0, 1, 2].map((i) => f[i] + a * r[i] + b * u[i]), k = -P[2] / d[2];
+      return [P[0] + k * d[0], P[1] + k * d[1]]; };
+    const slant = Math.hypot(aim[0] - P[0], aim[1] - P[1], P[2]);
+    return { P, f, r, u, th, tv, w, h, proj, ray, slant, foot: [ray(0, 0), ray(w, 0), ray(w, h), ray(0, h)],
+      brg: wrap360(Math.atan2(f[0], f[1]) * R2D), dep: -Math.asin(f[2]) * R2D, pxm: w / (2 * th * slant) };
+  }
+  let camBuf = new Float32Array(0), fpn = new Float32Array(0);
+  function drawCam(cv, cam, objs) {
+    const g = viz.setup(cv), { w, h, dpr, p } = g, B = 2 * g.cell, NX = Math.ceil(g.W / B) + 2, NY = Math.ceil(g.H / B) + 2;
+    if (camBuf.length < NX * NY) camBuf = new Float32Array(NX * NY);
+    if (fpn.length !== g.W) fpn = Float32Array.from({ length: g.W }, (_, i) => (hash(i / g.cell | 0, 3, 77) - .5) * .045);
+    const xs = cam.foot.map((q) => q[0]), ys = cam.foot.map((q) => q[1]);
+    const x0 = Math.min(...xs) - 30, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
+    const segs = cull(ROADSEGS, x0, y0, x1, y1), rsegs = cull(RIVSEGS, x0, y0, x1, y1);
+    const near = objs.filter((o) => o.x > x0 && o.x < x1 && o.y > y0 && o.y < y1);
+    const { P, f, r, u, th, tv } = cam;
+    for (let j = 0; j < NY; j++) {
+      const b = (1 - 2 * (j * B / dpr) / h) * tv;
+      for (let i = 0; i < NX; i++) {
+        const a = (2 * (i * B / dpr) / w - 1) * th;
+        const dx = f[0] + a * r[0] + b * u[0], dy = f[1] + a * r[1] + b * u[1], dz = f[2] + a * r[2] + b * u[2], k = -P[2] / dz;
+        const x = P[0] + k * dx, y = P[1] + k * dy;
+        camBuf[j * NX + i] = objects(x, y, ground(x, y, segs, rsegs), near);
+      }
+    }
+    const lut = ramp(p, 7);
+    viz.raster(g, (d) => {
+      for (let Y = 0; Y < g.H; Y += g.cell) {
+        const fy = Y / B, j = fy | 0, ty = fy - j, vy = (Y / g.H - .5) * 2;
+        for (let X = 0; X < g.W; X += g.cell) {
+          const fx = X / B, i = fx | 0, tx = fx - i, o = j * NX + i, vx = (X / g.W - .5) * 2;
+          const v = (camBuf[o] * (1 - tx) + camBuf[o + 1] * tx) * (1 - ty) + (camBuf[o + NX] * (1 - tx) + camBuf[o + NX + 1] * tx) * ty;
+          let q = clamp((v - .2) / .8 + fpn[X]);
+          q = Math.pow(q, 1.3) * (1 - .3 * (vx * vx + vy * vy) / 2);
+          viz.put(d, g, X, Y, lut[Math.round(viz.quant(q, viz.bayer(g, X, Y), 7) * 6)], 255);
+        }
+      }
+    });
+  }
+  function drawCamOver(cv, cam, s, states, t) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, cx = Math.round(w / 2) + .5, cy = Math.round(h / 2) + .5;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = p.dim; // frame corners
+    for (const [x, y, sx, sy] of [[8, 30, 1, 1], [w - 8, 30, -1, 1], [8, h - 30, 1, -1], [w - 8, h - 30, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(x + 16 * sx, y); ctx.lineTo(x, y); ctx.lineTo(x, y + 16 * sy); ctx.stroke(); }
+    ctx.strokeStyle = p.hi; ctx.beginPath(); // reticle
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.moveTo(cx + dx * 12, cy + dy * 12); ctx.lineTo(cx + dx * 52, cy + dy * 52);
+      for (const m of [24, 36]) { ctx.moveTo(cx + dx * m - dy * 3, cy + dy * m - dx * 3); ctx.lineTo(cx + dx * m + dy * 3, cy + dy * m + dx * 3); } }
+    ctx.stroke();
+    ctx.fillStyle = p.hi; ctx.fillRect(cx - 1, cy - 1, 2, 2);
+    // LOS bearing tape
+    const tw = 240, tx0 = cx - tw / 2, ty = 34, PXD = 3;
+    viz.line(g, tx0, ty, tx0 + tw, ty, p.dim);
+    for (let a = Math.ceil((cam.brg - 40) / 5) * 5; a <= cam.brg + 40; a += 5) {
+      const x = viz.snap(g, cx + (a - cam.brg) * PXD); if (x < tx0 || x > tx0 + tw) continue;
+      viz.line(g, x, ty, x, ty - (a % 15 ? 3 : 6), p.ink);
+      if (a % 15 === 0) { const v = wrap360(a); viz.text(g, ({ 0: "N", 90: "E", 180: "S", 270: "W" })[v] ?? pad(v, 3), x, ty - 12, p.ink, "center", "middle", true); }
+    }
+    ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(cx, ty + 1); ctx.lineTo(cx - 4, ty + 7); ctx.lineTo(cx + 4, ty + 7); ctx.fill();
+    // depression scale
+    const ex = w - 18, ey0 = cy - 80, ey1 = cy + 80, ey = (d) => ey0 + (ey1 - ey0) * d / 90;
+    viz.line(g, viz.snap(g, ex), ey0, viz.snap(g, ex), ey1, p.dim);
+    for (let d = 0; d <= 90; d += 15) { const y = viz.snap(g, ey(d)); viz.line(g, ex - (d % 30 ? 3 : 6), y, ex, y, p.ink); if (d % 30 === 0) viz.text(g, d, ex - 9, y, p.ink, "right", "middle", true); }
+    { const y = ey(cam.dep); ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(ex + 1, y); ctx.lineTo(ex + 7, y - 4); ctx.lineTo(ex + 7, y + 4); ctx.fill(); }
+    viz.text(g, "Dep", ex, ey0 - 9, p.dim, "center", "middle");
+    // gimbal azimuth relative to the nose
+    const az = wrap180(cam.brg - s.hdg), gw = 200, gx0 = cx - gw / 2, gy = h - 30;
+    viz.line(g, gx0, gy, gx0 + gw, gy, p.dim);
+    for (let a = -180; a <= 180; a += 45) { const x = viz.snap(g, cx + a / 180 * gw / 2); viz.line(g, x, gy, x, gy + (a % 90 ? 3 : 6), p.ink);
+      if (a % 90 === 0) viz.text(g, a ? (a < 0 ? "L" : "R") + Math.abs(a) : "Nose", x, gy + 13, p.ink, "center", "middle", true); }
+    { const x = cx + az / 180 * gw / 2; ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(x, gy - 1); ctx.lineTo(x - 4, gy - 7); ctx.lineTo(x + 4, gy - 7); ctx.fill(); }
+    // track gates
+    const vis = [];
+    TRACKS.forEach((tr, k) => {
+      const st = states[k], q = cam.proj(st.x, st.y);
+      if (!q || q[0] < -10 || q[0] > w + 10 || q[1] < -10 || q[1] > h + 10) return;
+      vis.push(k);
+      const ext = tr.kind === "per" ? 5 : tr.kind === "heat" ? 6 : SIZE[tr.kind][0], half = Math.max(10, ext * cam.pxm / 2 + 6);
+      const x = Math.round(q[0]) + .5, y = Math.round(q[1]) + .5;
+      if (k === SEL) {
+        ctx.strokeStyle = p.accent; ctx.lineWidth = 1.5; ctx.beginPath();
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const bx = x + sx * half, by = y + sy * half; ctx.moveTo(bx - sx * 6, by); ctx.lineTo(bx, by); ctx.lineTo(bx, by - sy * 6); }
+        ctx.stroke(); ctx.lineWidth = 1;
+        const ahead = trackAt(tr, t + 3), qa = cam.proj(ahead.x, ahead.y); // 3 s velocity leader
+        if (qa) viz.line(g, x, y, qa[0], qa[1], p.accent);
+        viz.text(g, `${tr.id} ${tr.cls} ${(tr.conf + .02 * Math.sin(t * .7)).toFixed(2)}`, x - half, y - half - 7, p.accent, "left", "middle", true);
+      } else {
+        ctx.strokeStyle = p.ink; ctx.lineWidth = g.hair; ctx.strokeRect(x - half, y - half, half * 2, half * 2);
+        viz.text(g, `${tr.id} ${tr.cls}`, clamp(x - half, 4, w - 70), y - half - 7, p.ink, "left", "middle", true);
+      }
+    });
+    return vis;
+  }
+
+  // ---------- PFD: the ball is the view sphere, magnified so its rim sits 38° off the nose ----------
+  const BALL = .42, HDGL = ["N", "03", "06", "E", "12", "15", "S", "21", "24", "W", "30", "33"];
+  function drawPFD(cv, s) {
+    const g = viz.setup(cv), { ctx, w, h, p, dpr } = g, TW = 46, HH = 24;
+    const R = Math.floor(Math.min((w - 2 * TW - 30) / 2, (h - HH - 46) / 2)), cx = Math.round(w / 2), cy = R + 18;
+    const ps = s.pitch * D2R, rs = s.roll * D2R, hs = s.hdg * D2R, cr = Math.cos(rs), sr = Math.sin(rs);
+    const F = [Math.sin(hs) * Math.cos(ps), Math.cos(hs) * Math.cos(ps), Math.sin(ps)];
+    const R0 = [Math.cos(hs), -Math.sin(hs), 0], U0 = [-Math.sin(hs) * Math.sin(ps), -Math.cos(hs) * Math.sin(ps), Math.cos(ps)];
+    const RT = [0, 1, 2].map((i) => R0[i] * cr - U0[i] * sr), UP = [0, 1, 2].map((i) => R0[i] * sr + U0[i] * cr);
+    const lut = ramp(p, 6, "ink");
+    viz.raster(g, (d) => {
+      const X0 = Math.max(0, Math.floor((cx - R) * dpr)), X1 = Math.min(g.W, Math.ceil((cx + R) * dpr)), Y0 = Math.max(0, Math.floor((cy - R) * dpr)), Y1 = Math.min(g.H, Math.ceil((cy + R) * dpr));
+      for (let Y = Y0; Y < Y1; Y += g.cell) {
+        const sy = -((Y + .5) / dpr - cy) / R;
+        for (let X = X0; X < X1; X += g.cell) {
+          const sx = ((X + .5) / dpr - cx) / R, r2 = sx * sx + sy * sy;
+          if (r2 >= 1) continue;
+          const r = Math.sqrt(r2), a = Math.asin(r) * BALL, ca = Math.cos(a), sa = r > 1e-9 ? Math.sin(a) / r : 0, ux = sx * sa, uy = sy * sa;
+          const dx = ca * F[0] + ux * RT[0] + uy * UP[0], dy = ca * F[1] + ux * RT[1] + uy * UP[1], dz = ca * F[2] + ux * RT[2] + uy * UP[2];
+          const el = Math.asin(clamp(dz, -1, 1)) * R2D, ael = Math.abs(el);
+          let v = el >= 0 ? .36 : .1;
+          if (ael < .3) v = 1;
+          else {
+            const k = Math.round(el / 5);
+            if (Math.abs(el - k * 5) < .16 && Math.abs(k) <= 8) { if (Math.abs(wrap180(Math.atan2(dx, dy) * R2D - s.hdg)) < (k % 2 ? 3.5 : 7)) v = 1; }
+            else if (ael < 40) { const az = Math.atan2(dx, dy) * R2D; if (Math.abs(az - 30 * Math.round(az / 30)) < .24 / Math.cos(el * D2R)) v += .2; }
+          }
+          v *= .42 + .58 * Math.sqrt(1 - r2);
+          viz.put(d, g, X, Y, lut[Math.round(viz.quant(v, viz.bayer(g, X, Y), 6) * 5)], 255);
+        }
+      }
+    });
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.beginPath(); ctx.arc(cx, cy, R + .5, 0, TAU); ctx.stroke();
+    const proj = (el, az) => { const e = el * D2R, z = az * D2R, v = [Math.cos(e) * Math.sin(z), Math.cos(e) * Math.cos(z), Math.sin(e)];
+      const bx = dot(v, RT), by = dot(v, UP), a = Math.acos(clamp(dot(v, F), -1, 1)) / BALL;
+      if (a > 1.25) return null; const n = Math.hypot(bx, by) || 1, rr = Math.sin(a) * R; return [cx + rr * bx / n, cy - rr * by / n]; };
+    for (let k = -30; k <= 30; k += 10) if (k) for (const sd of [-1, 1]) { const q = proj(k, s.hdg + sd * 9.5); if (q) viz.text(g, Math.abs(k), q[0], q[1], p.hi, "center", "middle"); }
+    HDGL.forEach((l, k) => { const q = proj(-2.4, k * 30); if (q) viz.text(g, l, q[0], q[1], p.ink, "center", "middle"); });
+    // roll scale fixed, sky pointer turns with the horizon
+    const RS = R + 3;
+    ctx.strokeStyle = p.ink; ctx.lineWidth = g.hair; ctx.beginPath(); ctx.arc(cx, cy, RS, -150 * D2R, -30 * D2R); ctx.stroke();
+    for (const a of [-60, -45, -30, -20, -10, 10, 20, 30, 45, 60]) { const L = a % 30 ? 4 : 7, sn = Math.sin(a * D2R), cs = Math.cos(a * D2R);
+      viz.line(g, cx + sn * RS, cy - cs * RS, cx + sn * (RS + L), cy - cs * (RS + L), p.ink); }
+    ctx.fillStyle = p.ink; ctx.beginPath(); ctx.moveTo(cx, cy - RS); ctx.lineTo(cx - 4, cy - RS - 7); ctx.lineTo(cx + 4, cy - RS - 7); ctx.fill();
+    { const a = -s.roll * D2R, rot = (x, y) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)];
+      const t0 = rot(0, -RS + 1), t1 = rot(-4, -RS + 8), t2 = rot(4, -RS + 8);
+      ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(...t0); ctx.lineTo(...t1); ctx.lineTo(...t2); ctx.fill(); }
+    // flight path marker: drift sideways, angle of attack below the nose
+    { const k = R / (BALL * 57.3), x = cx - s.drift * k, y = cy + s.aoa * k;
+      ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.moveTo(x - 4, y); ctx.lineTo(x - 10, y); ctx.moveTo(x + 4, y); ctx.lineTo(x + 10, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y - 8); ctx.stroke(); }
+    // aircraft symbol
+    const bar = (x, y, bw, bh) => { ctx.fillStyle = p.bg; ctx.fillRect(x - 1, y - 1, bw + 2, bh + 2); ctx.fillStyle = p.hi; ctx.fillRect(x, y, bw, bh); };
+    const wl = Math.round(R * .44), wi = Math.round(R * .2);
+    bar(cx - wi - wl, cy - 1, wl, 3); bar(cx - wi - 3, cy - 1, 3, 9); bar(cx + wi, cy - 1, wl, 3); bar(cx + wi, cy - 1, 3, 9); bar(cx - 2, cy - 2, 5, 5);
+    // tapes: IAS left, altitude right, heading below
+    const y0 = cy - R, y1 = cy + R, box = (x, bw, text, align) => {
+      ctx.fillStyle = p.bg; ctx.fillRect(x, cy - 10, bw, 20); ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.strokeRect(x + .5, cy - 9.5, bw - 1, 19);
+      ctx.font = `300 15px ${NUMF}`; ctx.fillStyle = p.hi; ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(text, align === "right" ? x + bw - 5 : x + 5, cy + 1);
+      ctx.font = `9px ${p.mono}`; };
+    const tape = (x0, val, perUnit, step, label, right, bugs) => {
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, TW, y1 - y0); ctx.clip();
+      ctx.fillStyle = p.raise; ctx.fillRect(x0, y0, TW, y1 - y0);
+      const edge = right ? x0 : x0 + TW, dir = right ? 1 : -1;
+      for (let k = Math.ceil((val - R / perUnit) / step) * step; k <= val + R / perUnit; k += step) {
+        const y = viz.snap(g, cy - (k - val) * perUnit), major = k % (step * 2) === 0;
+        viz.line(g, edge, y, edge + dir * (major ? 7 : 4), y, p.dim);
+        if (major) viz.text(g, k, edge + dir * 10, y, p.ink, right ? "left" : "right", "middle");
+      }
+      for (const [v, col] of bugs) { const y = cy - (v - val) * perUnit; ctx.fillStyle = col; ctx.fillRect(right ? x0 : x0 + TW - 3, y - 5, 3, 10); }
+      ctx.restore();
+      viz.text(g, label, right ? x0 + TW : x0, y0 - 8, p.dim, right ? "right" : "left", "middle");
+    };
+    tape(0, s.ias, 3.2, 5, "IAS kt", false, [[86, p.ink]]);
+    box(0, TW + 4, Math.round(s.ias), "right");
+    viz.text(g, `TAS ${Math.round(TAS * KT)}`, 0, y1 + 9, p.dim, "left", "middle");
+    tape(w - TW, s.alt, .2, 100, "Alt ft", true, [[8000, p.accent]]);
+    box(w - TW - 4, TW + 4, Math.round(s.alt / 10) * 10, "left");
+    { const vy = clamp(-s.vs / 1000, -1, 1) * R * .6; ctx.fillStyle = p.hi; ctx.fillRect(w - 2, Math.min(cy, cy + vy), 2, Math.abs(vy)); }
+    { const vs = Math.round(s.vs / 10) * 10; viz.text(g, `VS ${vs > 0 ? "+" : vs < 0 ? "-" : ""}${Math.abs(vs)}`, w, y1 + 9, p.dim, "right", "middle"); }
+    const hy = y1 + 18, HPX = 3.2, hx0 = cx - R, hx1 = cx + R;
+    ctx.save(); ctx.beginPath(); ctx.rect(hx0, hy, hx1 - hx0, HH); ctx.clip();
+    ctx.fillStyle = p.raise; ctx.fillRect(hx0, hy, hx1 - hx0, HH);
+    for (let a = Math.ceil((s.hdg - R / HPX) / 5) * 5; a <= s.hdg + R / HPX; a += 5) {
+      const x = viz.snap(g, cx + (a - s.hdg) * HPX), v = wrap360(a);
+      viz.line(g, x, hy, x, hy + (a % 10 ? 3 : 6), p.dim);
+      if (a % 10 === 0) viz.text(g, v % 90 ? pad(v / 10, 2) : HDGL[v / 30], x, hy + 15, p.ink, "center", "middle");
+    }
+    { const x = cx + wrap180(s.trk - s.hdg) * HPX; ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, hy + 1); ctx.lineTo(x + 4, hy + 5); ctx.lineTo(x, hy + 9); ctx.lineTo(x - 4, hy + 5); ctx.closePath(); ctx.stroke(); }
+    ctx.restore();
+    ctx.fillStyle = p.bg; ctx.fillRect(cx - 18, hy + 6, 36, 16); ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.strokeRect(cx - 17.5, hy + 6.5, 35, 15);
+    ctx.font = `300 13px ${NUMF}`; ctx.fillStyle = p.hi; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(pad(Math.round(s.hdg) % 360, 3), cx, hy + 15);
+    ctx.font = `9px ${p.mono}`;
+    viz.text(g, "Hdg", hx0 - 6, hy + 12, p.dim, "right", "middle"); viz.text(g, "Mag", hx1 + 6, hy + 12, p.dim, "left", "middle");
+  }
+
+  // ---------- tactical map ----------
+  const MAPC = [0, 140], MAPSPAN = 3400;
+  const TRA = [[-1500, -1250], [1550, -1350], [1650, 1550], [-1450, 1600]];
+  function mapXf(cv) { const w = cv.clientWidth, h = cv.clientHeight, k = Math.min(w, h) / MAPSPAN;
+    return { w, h, k, X: (x) => w / 2 + (x - MAPC[0]) * k, Y: (y) => h / 2 - (y - MAPC[1]) * k, wx: (px) => MAPC[0] + (px - w / 2) / k, wy: (py) => MAPC[1] - (py - h / 2) / k }; }
+  function mapTone(x, y) {
+    for (const s of RIVSEGS) if (segD2(x, y, s) < 169) return 0;
+    const dv = villageD(x, y);
+    if (dv < 560 && building(x, y) >= 0) return .42;
+    if (dv < 470) return .07;
+    if (isForest(x, y)) return .13 + .1 * vnoise(x / 60, y / 60, 4);
+    const [px, py] = toParcel(x, y); return .02 + .05 * hash(Math.floor(px / PW), Math.floor(py / PH), 1);
+  }
+  function drawMapBase(cv) {
+    const M = mapXf(cv);
+    viz.halftone(cv, (u, v) => mapTone(M.wx(u * M.w), M.wy(v * M.h)), { cell: 3 });
+    const ctx = cv.getContext("2d"), dpr = window.devicePixelRatio || 1, p = viz.palette(cv), g = { ctx, dpr, w: M.w, h: M.h, p, hair: 1 / dpr };
+    ctx.font = `9px ${p.mono}`;
+    for (let e = 39500; e <= 44000; e += 500) { const x = viz.snap(g, M.X(e - 41820)); if (x < 0 || x > M.w) continue; viz.line(g, x, 0, x, M.h, p.line);
+      if (e % 1000 === 0) viz.text(g, e / 1000, x + 3, M.h - 8, p.dim, "left", "middle", true); }
+    for (let n = 61500; n <= 65000; n += 500) { const y = viz.snap(g, M.Y(n - 63000)); if (y < 0 || y > M.h) continue; viz.line(g, 0, y, M.w, y, p.line);
+      if (n % 1000 === 0) viz.text(g, n / 1000, 3, y - 7, p.dim, "left", "middle", true); }
+    const stroke = (path, col, lw, dash) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath();
+      path.P.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](M.X(x), M.Y(y))); ctx.stroke(); ctx.setLineDash([]); };
+    stroke(RIVER, p.dim, 26 * M.k + 2); stroke(RIVER, p.bg, 26 * M.k);
+    stroke(HWY, p.ink, 2); [RING, MAIN, NS, SIDE].forEach((r) => stroke(r, p.ink, 1)); stroke(FARM, p.dim, 1, [3, 2]);
+    ctx.strokeStyle = p.dim; ctx.lineWidth = 1; ctx.setLineDash([6, 3]); ctx.beginPath();
+    TRA.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](M.X(x), M.Y(y))); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    viz.text(g, "TRA K7 · 6000-9000 ft", M.X(-1300), M.Y(-1180), p.ink, "left", "middle", true);
+    viz.text(g, "Rd 14", M.X(-1650), M.Y(-500), p.dim, "left", "middle", true);
+  }
+  function mark(ctx, kind, x, y, col, hair) {
+    ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 1; ctx.beginPath();
+    if (kind === "per") ctx.arc(x, y, 3.5, 0, TAU);
+    else if (kind === "mach") { ctx.moveTo(x, y - 4.5); ctx.lineTo(x + 4.5, y); ctx.lineTo(x, y + 4.5); ctx.lineTo(x - 4.5, y); ctx.closePath(); }
+    else if (kind === "heat") { ctx.moveTo(x - 4, y - 4); ctx.lineTo(x + 4, y + 4); ctx.moveTo(x + 4, y - 4); ctx.lineTo(x - 4, y + 4); }
+    else ctx.rect(Math.round(x) - 3.5, Math.round(y) - 3.5, 7, 7);
+    ctx.stroke();
+  }
+  function drawMapOver(cv, s, cam, aim, states, t) {
+    const g = viz.setup(cv), { ctx, p } = g, M = mapXf(cv), ink = viz.rgb(p.ink);
+    ctx.strokeStyle = p.ink; ctx.lineWidth = g.hair; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.arc(M.X(OC[0]), M.Y(OC[1]), ORAD * M.k, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    viz.line(g, M.X(OC[0]) - 4, M.Y(OC[1]), M.X(OC[0]) + 4, M.Y(OC[1]), p.dim); viz.line(g, M.X(OC[0]), M.Y(OC[1]) - 4, M.X(OC[0]), M.Y(OC[1]) + 4, p.dim);
+    ctx.beginPath(); cam.foot.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](M.X(x), M.Y(y))); ctx.closePath();
+    ctx.fillStyle = rgba(ink, .14); ctx.fill(); ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.stroke();
+    viz.line(g, M.X(s.x), M.Y(s.y), M.X(aim[0]), M.Y(aim[1]), p.dim, true);
+    ctx.fillStyle = p.hi;
+    for (let k = 1; k <= 40; k++) { const q = uav(t - 2.5 * k); ctx.fillRect(M.X(q.x) - 1, M.Y(q.y) - 1, 2, 2); }
+    TRACKS.forEach((tr, k) => {
+      const st = states[k], x = M.X(st.x), y = M.Y(st.y), col = k === SEL ? p.accent : p.ink;
+      if (x < -20 || x > M.w + 20 || y < -20 || y > M.h + 20) return;
+      if (!tr.fixed) { ctx.fillStyle = p.dim; for (let j = 1; j <= 8; j++) { const q = trackAt(tr, t - 6 * j); ctx.fillRect(M.X(q.x) - .5, M.Y(q.y) - .5, 1, 1); } }
+      mark(ctx, tr.kind, x, y, col);
+      viz.text(g, tr.id, x + (tr.labelLeft ? -7 : 7), y - 7, col, tr.labelLeft ? "right" : "left", "middle", true);
+    });
+    { const a = s.hdg * D2R, x = M.X(s.x), y = M.Y(s.y), rot = (fx, fy) => [x + fx * Math.cos(a) - fy * Math.sin(a), y + fx * Math.sin(a) + fy * Math.cos(a)];
+      ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(...rot(0, -9)); ctx.lineTo(...rot(5, 5)); ctx.lineTo(...rot(0, 2)); ctx.lineTo(...rot(-5, 5)); ctx.closePath(); ctx.fill();
+      viz.text(g, `KS31 ${Math.round(s.alt / 100)}`, x + 9, y + 9, p.hi, "left", "middle", true); }
+    const sb = 500 * M.k, sx = 10, sy = M.h - 22; // scale bar
+    viz.line(g, sx, viz.snap(g, sy), sx + sb, viz.snap(g, sy), p.ink);
+    for (const f of [0, .5, 1]) viz.line(g, viz.snap(g, sx + f * sb), sy - 3, viz.snap(g, sx + f * sb), sy + (f === .5 ? 0 : 3), p.ink);
+    viz.text(g, "500 m", sx + sb + 6, sy, p.ink, "left", "middle", true);
+  }
+
+  // ---------- signature chips: each track cropped heading-up at its own scale ----------
+  const MPP = { veh: .16, truck: .2, mach: .16, per: .12, heat: .3 };
+  function drawChips(cv, states, objs, t) {
+    const g = viz.setup(cv), { w, h, p, dpr } = g, n = TRACKS.length, gap = 4, cw = (w - gap * (n - 1)) / n, chH = h - 14, lut = ramp(p, 7);
+    viz.raster(g, (d) => TRACKS.forEach((tr, k) => {
+      const st = states[k], mpp = MPP[tr.kind], hs = st.hdg * D2R, ux = Math.sin(hs), uy = Math.cos(hs);
+      const half = Math.max(cw, chH) * mpp, segs = cull(ROADSEGS, st.x - half, st.y - half, st.x + half, st.y + half), rs = cull(RIVSEGS, st.x - half, st.y - half, st.x + half, st.y + half);
+      const X0 = Math.round(k * (cw + gap) * dpr), X1 = Math.round((k * (cw + gap) + cw) * dpr), Y1 = Math.round(chH * dpr);
+      for (let Y = 0; Y < Y1; Y += g.cell) for (let X = X0; X < X1; X += g.cell) {
+        const a = ((X - X0) / dpr - cw / 2) * mpp, b = (chH / 2 - Y / dpr) * mpp, x = st.x + a * uy + b * ux, y = st.y - a * ux + b * uy;
+        const q = Math.pow(clamp((objects(x, y, ground(x, y, segs, rs), objs) - .2) / .8), 1.3);
+        viz.put(d, g, X, Y, lut[Math.round(viz.quant(q, viz.bayer(g, X, Y), 7) * 6)], 255);
+      }
+    }));
+    TRACKS.forEach((tr, k) => {
+      const x = k * (cw + gap), on = k === SEL;
+      g.ctx.strokeStyle = on ? p.accent : p.line; g.ctx.lineWidth = 1; g.ctx.strokeRect(x + .5, .5, cw - 1, chH - 1);
+      viz.text(g, tr.id, x, h - 5, on ? p.accent : p.ink, "left", "middle");
+      viz.text(g, `+${(tr.dT + .3 * Math.sin(t * .9 + k)).toFixed(1)}K`, x + cw, h - 5, p.dim, "right", "middle");
+    });
+  }
+
+  // ---------- telemetry ----------
+  const rssiAt = (t) => { const q = uav(t); return -46 - 20 * Math.log10(Math.hypot(q.x - GCS[0], q.y - GCS[1]) / 5000) + .5 * Math.sin(.37 * t) + .3 * Math.sin(1.1 * t + 2); };
+  const METERS = [
+    ["CHT 1", (t) => 96 + 1.5 * Math.sin(.11 * t), 60, 130, "°", 0], ["CHT 2", (t) => 99 + 1.8 * Math.sin(.13 * t + 1), 60, 130, "°", 0],
+    ["EGT", (t) => 742 + 6 * Math.sin(.4 * t) + 2 * Math.sin(2.2 * t), 500, 900, "°", 0], ["Oil T", (t) => 88 + .6 * Math.sin(.07 * t), 50, 130, "°", 0],
+    ["Oil P", (t) => 4.1 + .05 * Math.sin(.9 * t), 0, 7, "bar", 2],
+    ["Bus", (t) => 28.2 + .05 * Math.sin(1.3 * t), 22, 30, "V", 2], ["Gen", (t) => 18.6 + .6 * Math.sin(.7 * t) + .2 * Math.sin(3.1 * t), 0, 40, "A", 1],
+    ["C2 LOS", rssiAt, -100, -40, "dBm", 1], ["SATCOM", (t) => 612 + 30 * Math.sin(.6 * t) + 12 * Math.sin(2.7 * t), 0, 1200, "ms", 0],
+    ["GNSS", (t) => .7 + .05 * Math.sin(.05 * t), 0, 3, "HDOP", 2],
+  ];
+  const mkMeters = (el, rows) => { el.innerHTML = rows.map(([k], i) => `<span>${k}</span><span class="v" data-i="${i}"></span><span class="iu-meter" data-i="${i}"></span>`).join(""); };
+  mkMeters($("t-m1"), METERS.slice(0, 5)); mkMeters($("t-m2"), METERS.slice(5));
+  const meterEls = [...document.querySelectorAll("#t-m1 .v, #t-m2 .v")].map((v, i) => [v, document.querySelectorAll("#t-m1 .iu-meter, #t-m2 .iu-meter")[i]]);
+
+  // ---------- ATC ----------
+  const TRAFFIC = [
+    { cs: "VRD220", type: "A321", p0: [-14000, -9000], v: [215, 30], alt: 24000, vs: 0, T: 260 },
+    { cs: "TRN58", type: "C172", p0: [8000, 9500], v: [-38, -40], alt: 5500, vs: 0, T: 900 },
+    { cs: "HELI2", type: "EC35", p0: [-6000, 7000], v: [45, -38], alt: 2400, vs: 300, T: 520 },
+    { cs: "BLU815", type: "PC12", p0: [5200, 5400], v: [-50, -38], alt: 8500, vs: 0, T: 700 },
+  ];
+  function trafficAt(s, t) {
+    return TRAFFIC.map((a) => { const u = ((t + a.T / 2) % a.T + a.T) % a.T - a.T / 2, x = a.p0[0] + a.v[0] * u, y = a.p0[1] + a.v[1] * u;
+      const alt = a.alt + a.vs * Math.sin(u / 40), dx = x - s.x, dy = y - s.y, rng = Math.hypot(dx, dy) / NM, rel = alt - s.alt;
+      return { ...a, x, y, rng, rel, brg: wrap360(Math.atan2(dx, dy) * R2D), ta: rng < 5 && Math.abs(rel) < 1200, prox: rng < 6 && Math.abs(rel) < 1200, vsNow: a.vs * Math.cos(u / 40) / 40 * 60 }; });
+  }
+  function drawScope(cv, s, tr) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 2, RNG = 8;
+    ctx.lineWidth = g.hair; ctx.strokeStyle = p.dim; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = p.faint; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(cx, cy, R / 2, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    for (let a = 0; a < 360; a += 30) { const r = (a - s.hdg) * D2R, sn = Math.sin(r), cs = Math.cos(r);
+      viz.line(g, cx + sn * (R - (a % 90 ? 3 : 6)), cy - cs * (R - (a % 90 ? 3 : 6)), cx + sn * R, cy - cs * R, p.ink);
+      if (a % 90 === 0) viz.text(g, HDGL[a / 30], cx + sn * (R - 12), cy - cs * (R - 12), p.ink, "center", "middle"); }
+    viz.text(g, "4", cx + 3, cy - R / 2 - 5, p.dim, "left", "middle");
+    ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(cx, cy - 6); ctx.lineTo(cx + 4, cy + 4); ctx.lineTo(cx, cy + 2); ctx.lineTo(cx - 4, cy + 4); ctx.closePath(); ctx.fill();
+    for (const a of tr) {
+      if (a.rng > RNG * 1.02) continue;
+      const r = (a.brg - s.hdg) * D2R, d = a.rng / RNG * R, x = cx + Math.sin(r) * d, y = cy - Math.cos(r) * d;
+      ctx.beginPath();
+      if (a.ta) { ctx.fillStyle = p.accent; ctx.arc(x, y, 3.5, 0, TAU); ctx.fill(); }
+      else { ctx.moveTo(x, y - 4); ctx.lineTo(x + 4, y); ctx.lineTo(x, y + 4); ctx.lineTo(x - 4, y); ctx.closePath();
+        if (a.prox) { ctx.fillStyle = p.ink; ctx.fill(); } else { ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.stroke(); } }
+      const tag = `${a.rel >= 0 ? "+" : "-"}${pad(Math.min(99, Math.abs(a.rel) / 100), 2)}${Math.abs(a.vsNow) > 400 ? (a.vsNow > 0 ? "↑" : "↓") : ""}`;
+      viz.text(g, tag, clamp(x, 14, w - 14), a.rel >= 0 ? y - 9 : y + 9, a.ta ? p.accent : p.ink, "center", "middle", true);
+    }
+  }
+  const MSGS = [
+    ["ACC", "KS31 cleared TRA K7 6000-9000 ft"], ["KS31", "Entering K7 · orbit 1.2 km · 8000"], ["ACC", "Traffic 1 o'clock 6 NM · PC12 · 8500"],
+    ["ACC", "Maintain 8000 · QNH 1018"], ["KS31", "Ops normal · endurance 5 h"], ["ACC", "Report leaving K7 · not before 1530"],
+    ["ACC", "Squawk ident"], ["KS31", "Request block 7000-9000"], ["ACC", "Block 7000-9000 approved"],
+  ];
+  const REPLY = { ACC: "WILCO", KS31: "SENT" };
+
+  // ---------- loop ----------
+  let mapKey = "";
+  iuLoop((frame, t) => {
+    const s = uav(t), states = TRACKS.map((tr) => trackAt(tr, t)), objs = objectsAt(states, t);
+    const tg = trackAt(TRACKS[SEL], t - .15), aim = [tg.x + .5 * Math.sin(3.1 * t), tg.y + .5 * Math.sin(2.3 * t + 1)];
+    const ci = $("c-img"), cam = camera(s, aim, ci.clientWidth, ci.clientHeight);
+
+    drawPFD($("f-pfd"), s);
+    drawCam(ci, cam, objs);
+    const vis = drawCamOver($("c-over"), cam, s, states, t);
+    const mb = $("m-base"), key = mb.clientWidth + "x" + mb.clientHeight;
+    if (key !== mapKey) { drawMapBase(mb); mapKey = key; }
+    drawMapOver($("m-over"), s, cam, aim, states, t);
+    if (iuEvery(.2)) drawChips($("s-chips"), states, objs, t);
+    const tr = trafficAt(s, t);
+    drawScope($("a-scope"), s, tr);
+
+    // flight
+    $("f-gs").innerHTML = num(s.gs * KT, 0, "kt");
+    $("f-agl").innerHTML = num(s.hagl * FT, 0, "ft");
+    const param = (id, v, text, unit) => { const el = $(id); el.style.setProperty("--v", clamp(v)); el.querySelector(".v").innerHTML = `${text}<small>${unit}</small>`; };
+    param("f-roll", .5 + s.roll / 90, `${s.roll >= 0 ? "R" : "L"}${Math.abs(s.roll).toFixed(1)}`, "°");
+    param("f-pitch", .5 + s.pitch / 40, s.pitch.toFixed(1), "°");
+    param("f-rate", s.rate / 6, s.rate.toFixed(2), "°/s");
+    param("f-drift", .5 + s.drift / 30, `${s.drift >= 0 ? "R" : "L"}${Math.abs(s.drift).toFixed(1)}`, "°");
+    param("f-aoa", s.aoa / 15, s.aoa.toFixed(1), "°");
+    param("f-g", (s.g - .5) / 1.5, s.g.toFixed(2), "g");
+    $("f-lapn").textContent = `${pad(s.lap, 2)} · ${pad(s.frac * 100)}%`;
+
+    // sensor
+    $("c-sr").innerHTML = num(cam.slant / 1000, 2, "km");
+    $("c-brg").innerHTML = num(cam.brg, 1, "deg");
+    $("c-dep").innerHTML = num(cam.dep, 1, "deg");
+    const az = wrap180(cam.brg - s.hdg);
+    $("c-gimbal").textContent = `Az ${az >= 0 ? "+" : "-"}${pad(Math.abs(az), 3)}.${Math.floor(Math.abs(az) * 10) % 10} · El -${cam.dep.toFixed(1)}`;
+    $("c-geo").textContent = `${hms(T0 + t)}Z · K7 ${grid(aim[0], aim[1])}`;
+    $("c-corr").textContent = `Trk corr ${(.93 + .03 * Math.sin(t * 1.7)).toFixed(2)}`;
+    $("c-rec").textContent = `Rec ${pad((t + 2472) / 60, 2)}:${pad((t + 2472) % 60)} · 30 Hz`;
+    const lvl = 42 + 3 * Math.sin(t * .3); $("c-lvl").style.setProperty("--v", lvl / 100); $("c-lvl").querySelector(".v").textContent = Math.round(lvl);
+    $("c-foc").style.setProperty("--v", cam.slant / 4000); $("c-foc").querySelector(".v").innerHTML = `${(cam.slant / 1000).toFixed(2)}<small>km</small>`;
+
+    // map
+    $("m-lap").innerHTML = `${Math.floor(LAP / 60)}<span class="lo">:${pad(LAP % 60)}</span>`;
+    $("m-rng").innerHTML = num(Math.hypot(states[SEL].x - s.x, states[SEL].y - s.y) / 1000, 2, "km");
+    $("m-covn").textContent = `${Math.round(clamp(.61 + t / 4000, 0, .99) * 100)}% · 10 min`;
+    $("m-cur").textContent = `UAV ${grid(s.x, s.y)}`;
+
+    // telemetry
+    $("t-rpm").innerHTML = num(5210 + 40 * Math.sin(.7 * t) + 15 * Math.sin(3.1 * t), 0, "rpm");
+    const fuel = 38.42 - .00206 * t; $("t-fuel").innerHTML = num(fuel, 1, "kg");
+    const endur = fuel / 7.4 * 60; $("t-end").innerHTML = `${Math.floor(endur / 60)}<span class="lo">:${pad(endur % 60)}</span><span class="unit">h</span>`;
+    const altS = Array.from({ length: 121 }, (_, k) => uav(t - 120 + k).alt), rssiS = Array.from({ length: 121 }, (_, k) => rssiAt(t - 120 + k));
+    viz.linePlot($("t-altc"), [altS], { min: 7960, max: 8040, refLines: [{ value: 8000 }] });
+    viz.linePlot($("t-rssic"), [rssiS], { min: -57, max: -50, fill: true });
+    $("t-alt").textContent = `${Math.round(s.alt)} ft`; $("t-rssi").textContent = `${rssiS[120].toFixed(1)} dBm`;
+    METERS.forEach(([, fn, lo, hi, unit, dp], i) => { const v = fn(t), [ve, me] = meterEls[i]; ve.textContent = `${v.toFixed(dp)} ${unit}`; me.style.setProperty("--v", clamp((v - lo) / (hi - lo))); });
+    $("t-rate").textContent = `${(4.21 + .06 * Math.sin(t * 1.9)).toFixed(2)} Mbps`;
+    $("t-loss").textContent = `0.0${2 + Math.round(Math.abs(Math.sin(t * .4)))}%`;
+
+    // tracks
+    $("s-fov").innerHTML = `${vis.length}<span class="lo">/8</span>`;
+    $("s-scann").textContent = `${Math.floor(t / 6) + 1406} · 6 s`;
+    if (iuEvery(.2)) $("s-tab").innerHTML = "<tr><th>ID</th><th>Class</th><th class='n'>Conf</th><th class='n'>km/h</th><th class='n'>Hdg</th><th class='n'>Rng km</th><th class='n'>Age</th><th>Grid K7</th></tr>" +
+      TRACKS.map((tr, k) => { const a = trackAt(tr, t - .5), b = trackAt(tr, t + .5), st = states[k], kmh = Math.hypot(b.x - a.x, b.y - a.y) * 3.6, age = t - tr.born;
+        const cls = [k === SEL && "is-on", vis.includes(k) && "is-focus"].filter(Boolean).join(" ");
+        return `<tr class="${cls}"><td>${tr.id}</td><td>${tr.cls}</td><td class="n">${(tr.conf + .02 * Math.sin(t * .7 + k)).toFixed(2)}</td><td class="n">${kmh < .5 ? "0" : kmh.toFixed(0)}</td>` +
+          `<td class="n">${kmh < .5 ? "---" : pad(st.hdg, 3)}</td><td class="n">${(Math.hypot(st.x - s.x, st.y - s.y) / 1000).toFixed(2)}</td><td class="n">${Math.floor(age / 60)}:${pad(age % 60)}</td><td>${grid(st.x, st.y)}</td></tr>`; }).join("");
+
+    // ATC
+    const tas = tr.filter((a) => a.ta).sort((a, b) => a.rng - b.rng);
+    $("a-ta").innerHTML = tas.length ? num(tas[0].rng, 1, "NM") : "---";
+    $("a-tal").textContent = tas.length ? `TA · ${tas[0].cs}` : "Traffic advisory";
+    if (iuEvery(.2)) {
+      $("a-tab").innerHTML = "<tr><th>CS</th><th>Type</th><th class='n'>NM</th><th class='n'>Rel</th></tr>" + tr.slice().sort((a, b) => a.rng - b.rng).map((a) =>
+        `<tr class="${a.ta ? "is-on" : ""}"><td>${a.cs}</td><td>${a.type}</td><td class="n">${a.rng.toFixed(1)}</td><td class="n">${a.rel >= 0 ? "+" : "-"}${pad(Math.abs(a.rel) / 100, 2)}${Math.abs(a.vsNow) > 400 ? (a.vsNow > 0 ? "↑" : "↓") : " "}</td></tr>`).join("");
+      const n = Math.floor((t + 1400) / 45), since = t + 1400 - n * 45;
+      $("a-log").innerHTML = [0, 1, 2, 3, 4].map((j) => { const k = n - j, [who, msg] = MSGS[((k % MSGS.length) + MSGS.length) % MSGS.length], open = j === 0 && who === "ACC" && since < 12;
+        return `<span>${hm(T0 - 1400 + k * 45)}</span><span class="${open ? "is-open" : ""}">${who} · ${msg}</span><span class="${open ? "is-open" : ""}">${open ? "OPEN" : REPLY[who]}</span>`; }).join("");
+    }
+    $("a-next").textContent = `${hm(Math.ceil((T0 + t) / 900) * 900)}Z · ${pad((900 - (T0 + t) % 900) / 60)}:${pad((900 - (T0 + t) % 900) % 60)}`;
+  });
+</script>
+</body>
+</html>
