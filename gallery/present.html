@@ -180,7 +180,7 @@ window.present = { duration: end, show };
 
 if (!capture) {
   const t0 = performance.now() - Number(q.get("t") ?? 0) * 1000;
-  const tick = (now) => { show(((now - t0) / 1000) % end); requestAnimationFrame(tick); };
+  const tick = (now) => { show((Math.max(0, now - t0) / 1000) % end); requestAnimationFrame(tick); }; // a frame's time can precede t0
   requestAnimationFrame(tick);
 }
 </script>
