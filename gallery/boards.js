@@ -13,6 +13,7 @@ var GROUPS = [
     ["seismic-network", 1194, 834, "Seismic network"],
     ["log-explorer", 1194, 834, "Log explorer"],
     ["settings", 1194, 834, "Preferences & forms"],
+    ["sdr-bench", 1194, 834, "SDR bench"],
   ]],
   ["Pocket", "phone 390 × 844 · watch 198 × 242 · widgets", [
     ["transit-board", 390, 844, "Departures"],
