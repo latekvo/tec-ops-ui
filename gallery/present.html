@@ -36,8 +36,8 @@ const ROWS = [
   ["icu-monitor-paper", "market-terminal-phosphor", "uav-workstation-night", "weather-sounding-paper", "transit-board-paper", "watch-chrono-night"],
 ];
 
-// Each step frames some boards ("*" = all of them) and hides the rest, reached by a fly (slight zoom out, pan,
-// zoom in) or a slide (straight pan) of the given seconds, then holds. ?t=<seconds> starts live playback there.
+// Each step frames some boards ("*" = all of them) and hides the rest, reached by a fly (quick zoom out, then pan
+// and zoom in) or a slide (straight pan) of the given seconds, then holds. ?t=<seconds> starts live playback there.
 const SCRIPT = [
   { show: ["uav-workstation"], hold: 4 },
   { show: ["radio-telescope"], fly: 1, hold: 4 },
@@ -65,7 +65,8 @@ const SCRIPT = [
   { show: "*", fly: 2, hold: 3 },
 ];
 const PAD = 40;  // screen px around framed boards
-const DIP = .2;  // how far a fly between boards zooms out, as a fraction of the wider end's view
+const DIP = .3;  // how far a hop between boards zooms out, past the wider end's view
+const OUT = .3;  // the share of a hop spent zooming out
 
 const q = new URLSearchParams(location.search), capture = q.has("capture");
 const RADIUS = (slug, h) => (slug.startsWith("watch") ? 44 : slug.startsWith("widget") ? 22 : h === 844 ? 52 : 0); // device corners, as in index.html
@@ -126,28 +127,29 @@ function apply(p) {
   board.style.transform = `translate(${innerWidth / 2 - p.x * z}px, ${innerHeight / 2 - p.y * z}px) scale(${z})`;
   return z;
 }
+// Moves, from progress 0..1 to a pose. Widths change geometrically, so zooming runs at a steady rate.
 const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-const slide = (a, b) => (t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w * (b.w / a.w) ** t });
-// van Wijk & Nuij, "Smooth and efficient zooming and panning" (as d3.interpolateZoom), with the curvature rho
-// that zooms out by DIP at most, and never past the view holding both ends (flies into and out of the overview)
+const easeOut = (t) => 1 - (1 - t) ** 3;
+const mix = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, w: a.w * (b.w / a.w) ** t });
+const slide = (a, b) => (u) => mix(a, b, ease(u));
+// a zoom about the one point that keeps its place on screen
+function zoom(a, b) {
+  const k = b.w / a.w;
+  if (Math.abs(1 - k) < 1e-3) return slide(a, b);
+  const fx = (b.x - a.x * k) / (1 - k), fy = (b.y - a.y * k) / (1 - k);
+  return (u) => { const w = a.w * k ** ease(u); return { x: fx + (a.x - fx) * w / a.w, y: fy + (a.y - fy) * w / a.w, w }; };
+}
+// A fly between ends that nearly hold each other, as to and from the overview, is a straight zoom. Any other
+// hops: a quick zoom out on the board it leaves over the first OUT of the move, then a pan onto the next board,
+// starting halfway through the zoom out, while zooming back in.
 function fly(a, b) {
-  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), ar = innerWidth / innerHeight;
-  if (d < 1e-3) return slide(a, b);
-  const span = (c0, c1, h0, h1) => Math.max(c0 + h0, c1 + h1) - Math.min(c0 - h0, c1 - h1);
+  const ar = innerWidth / innerHeight, span = (c0, c1, h0, h1) => Math.max(c0 + h0, c1 + h1) - Math.min(c0 - h0, c1 - h1);
   const both = Math.max(span(a.x, b.x, a.w / 2, b.w / 2), span(a.y, b.y, a.w / ar / 2, b.w / ar / 2) * ar);
-  const limit = Math.min(both, Math.max(a.w, b.w) * (1 + DIP));
-  const path = (rho) => {
-    const r2 = rho * rho;
-    const r0 = -Math.asinh((b.w * b.w - a.w * a.w + r2 * r2 * d * d) / (2 * a.w * r2 * d));
-    const r1 = -Math.asinh((b.w * b.w - a.w * a.w - r2 * r2 * d * d) / (2 * b.w * r2 * d));
-    return { rho, r0, S: (r1 - r0) / rho, widest: r0 < 0 && r1 > 0 ? a.w * Math.cosh(r0) : Math.max(a.w, b.w) };
-  };
-  let lo = .01, hi = 4;
-  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (path(m).widest <= limit) lo = m; else hi = m; }
-  const { rho, r0, S } = path(lo);
-  return (t) => {
-    const s = t * S, u = (a.w / (rho * rho * d)) * (Math.cosh(r0) * Math.tanh(rho * s + r0) - Math.sinh(r0));
-    return { x: a.x + u * dx, y: a.y + u * dy, w: (a.w * Math.cosh(r0)) / Math.cosh(rho * s + r0) };
+  const wide = Math.max(a.w, b.w) * (1 + DIP);
+  if (both <= wide) return zoom(a, b);
+  return (u) => {
+    const out = easeOut(Math.min(1, u / OUT)), back = ease(Math.max(0, u - OUT) / (1 - OUT)), pan = ease(Math.max(0, u - OUT / 2) / (1 - OUT / 2));
+    return { x: a.x + (b.x - a.x) * pan, y: a.y + (b.y - a.y) * pan, w: a.w * (wide / a.w) ** out * (b.w / wide) ** back };
   };
 }
 
@@ -166,7 +168,7 @@ const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 *
 // it fade in over the first. Returns the indices of the tiles (= iframes, in document order) on screen.
 function show(t) {
   const s = steps.findLast((s) => s.start <= t), u = s.path ? Math.min(1, (t - s.start) / s.move) : 1;
-  const p = u < 1 ? s.path(ease(u)) : s.to, z = apply(p), ox = innerWidth / 2 - p.x * z, oy = innerHeight / 2 - p.y * z;
+  const p = u < 1 ? s.path(u) : s.to, z = apply(p), ox = innerWidth / 2 - p.x * z, oy = innerHeight / 2 - p.y * z;
   return tiles.flatMap((tile, i) => {
     const was = s.was(tile), is = s.shown(tile), o = was && is ? 1 : is ? smooth(2 * u) : was ? smooth(2 - 2 * u) : 0;
     tile.el.style.opacity = o;
