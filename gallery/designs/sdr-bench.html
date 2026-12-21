@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SDR · Bench</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1194px; height: 834px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 636px minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+  .iu-panel { min-height: 0; }
+  .col > .iu-panel { flex: none; }
+  .col > .iu-panel.grow { flex: 1 1 0; }
+  .grow { flex: 1 1 0; min-height: 0; }
+  .iu-num > .word { font-size: var(--fs-num-sm); letter-spacing: -.02em; text-transform: uppercase; }
+  .kv { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; text-transform: uppercase; line-height: 1.25; }
+  .kv > * { white-space: nowrap; }
+  .kv > :nth-child(even) { color: var(--hi); text-align: right; }
+  .kv small { font-size: var(--fs-micro); color: var(--dim); margin-left: 3px; }
+  .iu-table td.d { color: var(--dim); }
+  .iu-table td.hi { color: var(--hi); }
+</style>
+</head>
+<body class="iu">
+
+  <article class="iu-panel">
+    <header class="iu-head">Vector signal analyzer</header>
+    <div class="iu-metrics">
+      <div class="iu-metric" style="flex-grow: .9"><span class="iu-label">EVM · rms</span><span class="iu-num" id="m-evm">0</span></div>
+      <div class="iu-metric" style="flex-grow: .9"><span class="iu-label">MER</span><span class="iu-num" id="m-mer">0</span></div>
+      <div class="iu-metric"><span class="iu-label">BER · est</span><span class="iu-num" id="m-ber">0</span></div>
+      <div class="iu-metric" style="flex-grow: 1.2"><span class="iu-label">Carrier Δ</span><span class="iu-num" id="m-cfo">0</span></div>
+      <div class="iu-metric"><span class="iu-label">State · <span id="m-lockn">4/4</span></span><span class="iu-num"><span class="word" id="m-lock">Lock</span></span></div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-section" style="flex: 0 0 440px">
+        <div class="iu-section-head"><span>Constellation · 16-QAM · I/Q</span><span>25 k sym/s · persist 1.2 s</span></div>
+        <div class="iu-viz" style="--h: 440px"><canvas id="cst"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Error summary</span><span>avg 1 s</span></div>
+        <div class="kv" id="errs"></div>
+        <div class="iu-section-head" style="margin-top: 4px"><span>EVM · 20 s</span><span>%</span></div>
+        <div class="iu-viz" style="--h: 46px"><canvas id="trend"></canvas></div>
+        <div class="iu-section-head" style="margin-top: 4px"><span>|e| dist</span><span>% rms</span></div>
+        <div class="iu-viz" style="--h: 54px"><canvas id="hist"></canvas></div>
+        <div class="iu-section-head" style="margin-top: 4px"><span>By ring</span><span>rms</span></div>
+        <table class="iu-table" id="rings"></table>
+      </div>
+    </div>
+    <div class="iu-row grow">
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Eye · I · 2 UI</span><span id="eye-i-meta"></span></div>
+        <div class="iu-viz is-fill"><canvas id="eye-i"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Eye · Q · 2 UI</span><span id="eye-q-meta"></span></div>
+        <div class="iu-viz is-fill"><canvas id="eye-q"></canvas></div>
+      </div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Link</dt><dd>7B downlink</dd></div><div><dt>Relay</dt><dd>Vorsund</dd></div><div><dt>Meas</dt><dd>5000 sym · exp 1 s</dd></div><div><dt>Sheet</dt><dd>1/3</dd></div><div><dt>Id</dt><dd>VSA-3</dd></div></dl>
+  </article>
+
+  <div class="col">
+    <article class="iu-panel" style="height: 394px">
+      <header class="iu-head">Real-time spectrum</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Ch power</span><span class="iu-num" id="s-pwr">0</span></div>
+        <div class="iu-metric"><span class="iu-label">ACPR · worst</span><span class="iu-num" id="s-acp">0</span></div>
+        <div class="iu-metric"><span class="iu-label">OBW · 99%</span><span class="iu-num" id="s-obw">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Mask · SEM</span><span class="iu-num"><span class="word" id="s-mask">Pass</span></span></div>
+      </div>
+      <div class="iu-section grow">
+        <div class="iu-section-head"><span>Span 10 MHz · RBW 30 kHz · 10 dB/div</span><span>200 spectra/s · persist 1 s</span></div>
+        <div class="iu-viz is-fill"><canvas id="spec"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Waterfall · 3 s</span><span id="wf-meta"></span></div>
+        <div class="iu-viz" style="--h: 30px"><canvas id="wf"></canvas></div>
+      </div>
+      <dl class="iu-tblock"><div><dt>Center</dt><dd>2247.500 MHz</dd></div><div><dt>POI</dt><dd style="text-transform: none">3.6 µs</dd></div><div><dt>Sampling</dt><dd>12.5 MS/s</dd></div><div><dt>Sheet</dt><dd>2/3</dd></div><div><dt>Id</dt><dd>RTSA-1</dd></div></dl>
+    </article>
+
+    <article class="iu-panel grow">
+      <header class="iu-head">Demodulator</header>
+      <div class="iu-seg is-ink"><button>BPSK</button><button>QPSK</button><button>8PSK</button><button class="is-on">16QAM</button><button>16APSK</button><button>32APSK</button><button>64QAM</button></div>
+      <div class="iu-params" style="--cols: 3">
+        <div class="iu-param" style="--v: .5"><span class="k">Sym rate</span><span class="v">2.50000<small>MBd</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .25"><span class="k">Roll-off</span><span class="v">.25<small>RRC</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .4"><span class="k">Meas block</span><span class="v">5000<small>sym</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .45"><span class="k">LMS step</span><span class="v">2.0e-3<small>μ</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .3"><span class="k">CR loop</span><span class="v">2.5<small>kHz</small></span><span class="iu-track"></span></div>
+        <div class="iu-param" style="--v: .2"><span class="k">TR loop</span><span class="v">1.0<small>kHz</small></span><span class="iu-track"></span></div>
+      </div>
+      <div class="iu-row">
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Carrier loop · phase</span><span id="cl-meta">deg · 4 s</span></div>
+          <div class="iu-viz" style="--h: 44px"><canvas id="cl"></canvas></div>
+        </div>
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Timing loop · TED</span><span id="tl-meta">%UI · 4 s</span></div>
+          <div class="iu-viz" style="--h: 44px"><canvas id="tl"></canvas></div>
+        </div>
+      </div>
+      <div class="iu-row">
+        <div class="iu-section">
+          <div class="iu-section-head"><span>EQ taps · 15 · T-spaced</span><span>|w| dB</span></div>
+          <div class="iu-viz" style="--h: 54px"><canvas id="taps"></canvas></div>
+        </div>
+        <div class="iu-section">
+          <div class="iu-section-head"><span>Channel · ±1.56 MHz</span><span>dB · GD ns</span></div>
+          <div class="iu-viz" style="--h: 54px"><canvas id="chan"></canvas></div>
+        </div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Symbols · tap 1:500 000</span><span id="sym-meta"></span></div>
+        <table class="iu-table" id="syms"></table>
+      </div>
+      <dl class="iu-tblock"><div><dt>FEC</dt><dd>LDPC 3/4</dd></div><div><dt>Frames</dt><dd id="f-fec-n">000 000</dd></div><div><dt>Frame err</dt><dd>0</dd></div><div><dt>Sheet</dt><dd>3/3</dd></div><div><dt>Id</dt><dd>DEM-16</dd></div></dl>
+    </article>
+  </div>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2, D2R = Math.PI / 180;
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const sstep = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+const thou = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const sgn = (v, d) => (v < 0 ? "-" : "+") + Math.abs(v).toFixed(d);
+const num = (v, d, unit, plus) => {
+  const [a, b] = Math.abs(v).toFixed(d).split(".");
+  return (v < 0 ? "-" : plus ? "+" : "") + a + (b ? '<span class="lo">.' + b + "</span>" : "") + (unit ? '<span class="unit">' + unit + "</span>" : "");
+};
+function hash(a, b) { let h = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+const nz1 = (x, s) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return (hash(i, s) + (hash(i + 1, s) - hash(i, s)) * u) * 2 - 1; };
+const mix = (k, s) => (Math.imul(k, 0x9e3779b1) ^ Math.imul(s + 1, 0x85ebca77)) >>> 0;
+const gauss = (r) => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(TAU * r());
+const expo = (r) => -Math.log(r() + 1e-12);
+function erfc(x) { const t = 1 / (1 + 0.5 * x); return t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))); }
+
+// ---------------- link model ----------------
+const RS = 2.5e6, ALPHA = 0.25, NORM = 1 / Math.sqrt(10), LV = [-3, -1, 1, 3], GRAY = [0, 1, 3, 2];
+const Q = 0.02;                   // slice: every random hit is drawn per 20 ms slice, seeded by its index
+const SYM = 500, EYES = 8, SWEEPS = 4;
+const TAU_C = 1.2, TAU_E = 1.2, TAU_S = 1.0, TAU_M = 1.0, DM = Math.exp(-Q / TAU_M);
+const PRE_FULL = 6, PRE_MEAS = 20; // first frame starts from history: 6 s of hits, 20 s of statistics for the EVM trend
+const SIG = 0.056, PN = 1.1 * D2R, GAIN = 0.0046, SKEW = 0.31 * D2R, DC = [0.006, -0.004];
+const SIGL = Math.sqrt(SIG * SIG + 0.5 * PN * PN) / NORM;  // eye noise in level units
+const LIMIT = 0.125, RANGE = 1.32;
+const CHP = -38.8, CW_DBC = -15.2, CW_DBM = CHP + CW_DBC, CW_A = 10 ** (CW_DBC / 20); // interferer vs total channel power
+// once per cycle a CW interferer keys up in the upper adjacent channel and drifts in, settling at FP (MHz from CF)
+const CYC = 30, EV = [3.3, 9.3], F0 = 2.7, FP = -0.38, TD = 1.2;
+const cyc = (t) => ((t % CYC) + CYC) % CYC;
+const evAt = (t) => { const c = cyc(t); return sstep(EV[0], EV[0] + .3, c) * (1 - sstep(EV[1] - .3, EV[1], c)); };
+const intfAt = (t) => {
+  const e = evAt(t);
+  if (e <= 0.02) return null;
+  const f = FP + (F0 - FP) * Math.exp(-(cyc(t) - EV[0]) / TD), a = Math.abs(f);
+  return { f, e, df: -(f - FP) / TD, inb: a < 1.2, adj: a > 2.1875 && a < 5.3125 };
+};
+const phiLoop = (t) => (0.45 * nz1(t * 3.1, 11) + 0.25 * nz1(t * 9.7, 12) + evAt(t) * 1.7 * nz1(t * 14, 13)) * D2R;
+const tedAt = (t) => 1.1 * nz1(t * 2.3, 21) + 0.6 * nz1(t * 8.9, 22) + evAt(t) * 1.6 * nz1(t * 11, 23);
+const cfoAt = (t) => 412 + 9 * Math.sin(t / 11) + 2.5 * Math.sin(t / 2.7);
+const clkAt = (t) => -3.1 + 0.18 * Math.sin(t / 5.3);
+
+// raised-cosine pulse (Tx RRC * Rx RRC), symbol periods
+function rc(t) {
+  if (Math.abs(t) < 1e-9) return 1;
+  const d = 1 - (2 * ALPHA * t) ** 2, s = Math.sin(Math.PI * t) / (Math.PI * t);
+  if (Math.abs(d) < 1e-6) return (Math.PI / 4) * Math.sin(Math.PI / (2 * ALPHA)) / (Math.PI / (2 * ALPHA));
+  return s * Math.cos(Math.PI * ALPHA * t) / d;
+}
+
+// ---------------- persistence ----------------
+// Hit buffer on the dither grid (one cell per CSS px). Hits are added with weight exp(-(now - tHit)/tau) and the
+// whole buffer fades by exp(-dt/tau) per frame, so the picture at a given time is the same at any frame rate.
+class Persist {
+  constructor(tau, tauB) { this.tau = tau; this.tauB = tauB; this.w = 0; this.h = 0; }
+  fit(g) {
+    const w = Math.ceil(g.W / g.cell), h = Math.ceil(g.H / g.cell);
+    if (w === this.w && h === this.h) return false;
+    this.w = w; this.h = h; this.s = g.dpr / g.cell;
+    this.a = new Float64Array(w * h); this.b = this.tauB ? new Float64Array(w * h) : null;
+    return true;
+  }
+  fade(dt) {
+    const k = Math.exp(-dt / this.tau), a = this.a, b = this.b;
+    for (let i = 0; i < a.length; i++) a[i] *= k;
+    if (b) { const kb = Math.exp(-dt / this.tauB); for (let i = 0; i < b.length; i++) b[i] *= kb; }
+  }
+  hit(x, y, wt) {
+    const i = (x * this.s) | 0, j = (y * this.s) | 0;
+    if (x >= 0 && y >= 0 && i < this.w && j < this.h) this.a[j * this.w + i] += wt;
+  }
+  span(x, y0, y1, wt, acc) { // one column, y0..y1 inclusive (CSS px)
+    const i = (x * this.s) | 0;
+    if (x < 0 || i >= this.w) return;
+    const j0 = Math.max(0, (Math.min(y0, y1) * this.s) | 0), j1 = Math.min(this.h - 1, (Math.max(y0, y1) * this.s) | 0);
+    const buf = acc ? this.b : this.a;
+    for (let j = j0; j <= j1; j++) buf[j * this.w + i] += wt;
+  }
+  draw(g, k0, kmax) { // log density, 5-level dither; accent hits drawn over
+    const ink = viz.rgb(g.p.ink), hi = viz.rgb(g.p.hi), acc = viz.rgb(g.p.accent), L = 1 / Math.log1p(kmax / k0);
+    const { a, b, w } = this;
+    viz.raster(g, (d) => {
+      for (let y = 0, j = 0; y < g.H; y += g.cell, j++) for (let x = 0, i = 0; x < g.W; x += g.cell, i++) {
+        const n = j * w + i, t = viz.bayer(g, x, y);
+        if (b && b[n] > 0.2) { if (viz.quant(Math.min(1, b[n]), t, 3)) viz.put(d, g, x, y, acc, 255); continue; }
+        const c = a[n];
+        if (c < 0.004) continue;
+        const v = Math.log1p(c / k0) * L, q = viz.quant(v, t, 5);
+        if (q) viz.put(d, g, x, y, v >= 1 ? hi : ink, Math.round(q * 255));
+      }
+    });
+  }
+}
+const PC = new Persist(TAU_C), PEI = new Persist(TAU_E, 0.6), PEQ = new Persist(TAU_E, 0.6), PS = new Persist(TAU_S, 0.5);
+
+// ---------------- geometry ----------------
+const EYE_B = 12, SPEC_B = 12;
+let eyeG = null, specG = null;
+function eyeGeom(g) {
+  const cols = Math.floor(g.w), ph = g.h - EYE_B, pad = 8, pre = new Float32Array((cols + 2 * pad) * 13);
+  for (let x = -pad; x < cols + pad; x++) { const tau = ((x + .5) / cols) * 2 - 1; for (let n = 0; n < 13; n++) pre[(x + pad) * 13 + n] = rc(tau - (n - 6)); }
+  return { cols, ph, pad, pre, Y: (v) => 4 + (4.4 - v) / 8.8 * (ph - 8), X: (tau) => (tau + 1) / 2 * cols };
+}
+// spectrum: per-column noise-like PSD (mW in RBW) and steady CW lines
+const P0 = -58, NF = -113, SPUR = [3.92, -109]; // SPUR: LO spur, MHz and dBm (marker M1)
+const SEM = [[1.6, -26], [2.0, -26], [2.0, -38], [3.0, -38], [3.0, -44], [5.0, -44]]; // dBc in RBW vs CF offset, MHz
+const maskAt = (f) => { const a = Math.abs(f); return a < 1.6 ? null : P0 + (a < 2.0 ? -26 : a < 3.0 ? -38 : -44); };
+function specGeom(g) {
+  const nc = Math.floor(g.w), ph = g.h - SPEC_B, rnd = new Float64Array(nc), cw = new Float64Array(nc), mask = new Float64Array(nc), fr = new Float64Array(nc);
+  for (let c = 0; c < nc; c++) {
+    const f = -5 + 10 * (c + .5) / nc, a = Math.abs(f);
+    const rcs = a <= 0.9375 ? 1 : a >= 1.5625 ? 0 : 0.5 * (1 + Math.cos(Math.PI * (a - 0.9375) / 0.625));
+    const regrow = a < 1.5625 ? 0 : Math.exp(-(a - 1.5625) / 0.55); // PA spectral regrowth
+    rnd[c] = 10 ** (P0 / 10) * rcs + 10 ** ((P0 - 47) / 10) * regrow + 10 ** (NF / 10);
+    cw[c] = 10 ** (SPUR[1] / 10) * Math.exp(-(((f - SPUR[0]) / 0.018) ** 2));
+    const m = maskAt(f); mask[c] = m == null ? Infinity : m; fr[c] = f;
+  }
+  return { nc, ph, rnd, cw, mask, fr, Y: (dB) => (-40 - dB) / 80 * ph, X: (f) => (f + 5) / 10 * nc };
+}
+
+// ---------------- measurement state (decays per slice) ----------------
+const M = { s: 0, e: 0, mag: 0, ph: 0, ei: 0, eq: 0, n: 0, ring: [0, 1, 2].map(() => ({ n: 0, e: 0, ph: 0 })), hist: new Float64Array(16),
+  pk: 0, eyeHit: [0, 0], adj: 0, inb: 0, nb: 0, maskK: -1e9 }; // adj, inb, nb: this snapshot block only
+let snap = { n: 0 }, marks = [], trend = [], clBuf = [], tlBuf = [], wfRows = [], lastViol = [null, null];
+
+function slice(k, T, full) {
+  const t = (k + 1) * Q, intf = intfAt(t), cw = intf && intf.inb ? CW_A * intf.e : 0;
+  const phi0 = phiLoop(t), wC = full ? Math.exp(-(T - t) / TAU_C) : 0;
+  for (const key of ["s", "e", "mag", "ph", "ei", "eq", "n"]) M[key] *= DM;
+  for (const r of M.ring) { r.n *= DM; r.e *= DM; r.ph *= DM; }
+  for (let i = 0; i < 16; i++) M.hist[i] *= DM;
+  M.eyeHit[0] *= DM; M.eyeHit[1] *= DM;
+  M.adj += intf && intf.adj ? intf.e * intf.e : 0; M.inb += cw * cw; M.nb++;
+
+  const r = viz.seeded(mix(k, 1)), sc = PC.w ? (PC.w / PC.s) / 2 / RANGE : 0, cx = PC.w / PC.s / 2;
+  let last = null;
+  for (let n = 0; n < SYM; n++) {
+    const u = r(), li = (u * 4) | 0, lq = (u * 16) & 3;
+    const I = LV[li] * NORM, Qv = LV[lq] * NORM, I2 = I * (1 + GAIN), Q2 = Qv * (1 - GAIN) + I * SKEW;
+    const ph = phi0 + PN * gauss(r), c = Math.cos(ph), s = Math.sin(ph);
+    let x = I2 * c - Q2 * s + DC[0] + SIG * gauss(r), y = I2 * s + Q2 * c + DC[1] + SIG * gauss(r);
+    if (cw) { const th = TAU * r(); x += cw * Math.cos(th); y += cw * Math.sin(th); }
+    const di = clamp(Math.round((x / NORM + 3) / 2), 0, 3), dq = clamp(Math.round((y / NORM + 3) / 2), 0, 3);
+    const ix = LV[di] * NORM, iy = LV[dq] * NORM, ex = x - ix, ey = y - iy, e2 = ex * ex + ey * ey, s2 = ix * ix + iy * iy;
+    let dphi = Math.atan2(y, x) - Math.atan2(iy, ix); if (dphi > Math.PI) dphi -= TAU; if (dphi < -Math.PI) dphi += TAU;
+    const dm = Math.sqrt(x * x + y * y) - Math.sqrt(s2), ring = s2 < .5 ? 0 : s2 < 1.5 ? 1 : 2;
+    M.s += s2; M.e += e2; M.mag += dm * dm; M.ph += dphi * dphi; M.ei += ex; M.eq += ey; M.n++;
+    const R = M.ring[ring]; R.n++; R.e += e2; R.ph += dphi * dphi;
+    M.hist[Math.min(15, Math.floor(Math.sqrt(e2) * 50))]++;
+    if (e2 > M.pk) M.pk = e2;
+    if (wC) PC.hit(cx + x * sc, cx - y * sc, wC);
+    if (n === SYM - 1) last = { x, y, ix, iy, di, dq, e: Math.sqrt(e2), dphi, ring };
+  }
+
+  if (full && eyeG) {
+    const wE = Math.exp(-(T - t) / TAU_E), wEa = Math.exp(-(T - t) / PEI.tauB), A = cw / NORM, fr = intf ? intf.f * 1e6 / RS : 0;
+    [PEI, PEQ].forEach((P, ax) => {
+      const rr = viz.seeded(mix(k, 3 + ax)), { cols, pad, pre } = eyeG, a = new Float64Array(13), ys = new Float64Array(cols);
+      for (let m = 0; m < EYES; m++) {
+        for (let n = 0; n < 13; n++) a[n] = LV[(rr() * 4) | 0] + SIGL * gauss(rr);
+        const jit = Math.round(gauss(rr) * 0.012 * cols / 2), th = TAU * rr();
+        for (let x = 0; x < cols; x++) {
+          const o = (clamp(x + jit, -pad, cols + pad - 1) + pad) * 13;
+          let v = 0; for (let n = 0; n < 13; n++) v += a[n] * pre[o + n];
+          if (A) v += A * Math.cos(TAU * fr * (((x + .5) / cols) * 2 - 1) + th);
+          ys[x] = eyeG.Y(v);
+        }
+        let viol = false;
+        for (let x = 0; x < cols; x++) {
+          const y0 = x ? (ys[x - 1] + ys[x]) / 2 : ys[x], y1 = x < cols - 1 ? (ys[x] + ys[x + 1]) / 2 : ys[x];
+          P.span(x + .5, Math.min(y0, y1, ys[x]), Math.max(y0, y1, ys[x]), wE);
+          const tau = Math.abs(((x + .5) / cols) * 2 - 1), mh = maskH(tau);
+          if (mh > 0) for (const ctr of [-2, 0, 2]) {
+            const yc = eyeG.Y(ctr), hp = mh / 8.8 * (eyeG.ph - 8);
+            if (Math.abs(ys[x] - yc) < hp) { viol = true; P.span(x + .5, ys[x] - 1, ys[x] + 1, wEa, true); }
+          }
+        }
+        if (viol) { M.eyeHit[ax]++; lastViol[ax] = { t, ys: Array.from(ys) }; }
+      }
+    });
+  }
+
+  if (full && specG) {
+    const wS = Math.exp(-(T - t) / TAU_S), wSa = Math.exp(-(T - t) / PS.tauB), rr = viz.seeded(mix(k, 5)), { nc, rnd, cw: cwl, mask, fr } = specG, ys = new Float64Array(nc), db = new Float64Array(nc);
+    const hl = intf ? 10 ** (CW_DBM / 10) * intf.e * intf.e : 0;
+    let viol = false;
+    for (let s = 0; s < SWEEPS; s++) {
+      for (let c = 0; c < nc; c++) {
+        const X = (expo(rr) + expo(rr) + expo(rr) + expo(rr)) / 4;
+        let lin = rnd[c] * X + cwl[c];
+        if (hl) lin += hl * Math.exp(-(((fr[c] - intf.f) / 0.025) ** 2));
+        db[c] = 10 * Math.log10(lin); ys[c] = specG.Y(db[c]);
+      }
+      for (let c = 0; c < nc; c++) {
+        const y0 = c ? (ys[c - 1] + ys[c]) / 2 : ys[c], y1 = c < nc - 1 ? (ys[c] + ys[c + 1]) / 2 : ys[c];
+        const lo = Math.min(y0, y1, ys[c]), hiY = Math.max(y0, y1, ys[c]);
+        PS.span(c + .5, lo, hiY, wS);
+        if (db[c] > mask[c]) { viol = true; if (db[c] >= db[c - 1] && db[c] >= db[c + 1]) PS.span(c + .5, ys[c] - 1, ys[c] + 1, wSa, true); }
+      }
+    }
+    if (viol) M.maskK = k;
+  }
+
+  clBuf.push(phi0 / D2R + 0.25 * nz1(k * 0.9, 31)); if (clBuf.length > 200) clBuf.shift();
+  tlBuf.push(tedAt(t) + 0.3 * nz1(k * 0.8, 32)); if (tlBuf.length > 200) tlBuf.shift();
+  if (((k % 5) + 5) % 5 === 4 && specG) {
+    const rr = viz.seeded(mix(k, 6)), row = new Float32Array(specG.nc);
+    const hl = intf ? 10 ** (CW_DBM / 10) * intf.e * intf.e : 0;
+    for (let c = 0; c < specG.nc; c++) {
+      let lin = specG.rnd[c] * (expo(rr) + expo(rr)) / 2 + specG.cw[c];
+      if (hl) lin += hl * Math.exp(-(((specG.fr[c] - intf.f) / 0.025) ** 2));
+      row[c] = clamp((10 * Math.log10(lin) + 110) / 70, 0, 1);
+    }
+    wfRows.unshift(row); if (wfRows.length > WF_ROWS) wfRows.length = WF_ROWS;
+  }
+  if (((k % 10) + 10) % 10 === 9) {
+    marks.unshift({ ...last, t, sn: Math.round(t * RS) }); if (marks.length > 4) marks.length = 4;
+    takeSnap(k, t);
+  }
+}
+const MASK = [0.24, 0.01, 0.05]; // eye keep-out: half-height (levels), flat and zero half-widths (UI)
+const maskH = (tau) => (tau <= MASK[1] ? MASK[0] : tau >= MASK[2] ? 0 : MASK[0] * (MASK[2] - tau) / (MASK[2] - MASK[1]));
+
+function takeSnap(k, t) {
+  const evm = Math.sqrt(M.e / M.s), mer = -20 * Math.log10(evm), snr = 10 ** (mer / 10);
+  const ber = 0.75 * 0.5 * erfc(Math.sqrt(snr / 5) / Math.SQRT2);
+  const sigL = Math.sqrt(M.e / M.n / 2) / NORM;
+  const off = Math.sqrt((M.ei / M.n) ** 2 + (M.eq / M.n) ** 2);
+  const j = (s) => (hash(k, s) - .5);
+  snap = {
+    n: snap.n + 1, k, t, evm, mer, ber, pk: Math.sqrt(M.pk / (M.s / M.n)), mag: Math.sqrt(M.mag / M.n), ph: Math.sqrt(M.ph / M.n) / D2R,
+    iqo: 20 * Math.log10(off), gain: 20 * Math.log10((1 + GAIN) / (1 - GAIN)) + j(1) * .006, quad: SKEW / D2R + j(2) * .02,
+    cfo: cfoAt(t) + j(3) * .6, clk: clkAt(t) + j(4) * .04, rho: 1 / (1 + evm * evm),
+    rings: M.ring.map((r) => ({ evm: Math.sqrt(r.e / r.n), ph: Math.sqrt(r.ph / r.n) / D2R })),
+    hist: Array.from(M.hist), eyeH: Math.max(0, 1 - 3 * sigL), eyeW: clamp(0.36 - 0.55 * sigL + j(5) * .01, 0, 1),
+    eyeHit: M.eyeHit.map((v) => v * (1 - DM) / Q), maskFail: (k - M.maskK) * Q < 1,
+    adj: M.adj / M.nb, inb: M.inb / M.nb, spurJ: j(6) * .8,
+  };
+  M.pk = 0; M.adj = M.inb = M.nb = 0;
+  trend.push(evm * 100); if (trend.length > 100) trend.shift();
+}
+
+// ---------------- drawing ----------------
+function drawCst(g) {
+  const { ctx, w, h, p } = g, cx = w / 2, cy = h / 2, sc = w / 2 / RANGE, S = (v) => viz.snap(g, v);
+  PC.draw(g, 0.35, 7);
+  ctx.font = "8px " + p.mono;
+  for (const v of [-2, 0, 2]) {
+    const o = v * NORM * sc;
+    viz.line(g, S(cx + o), 0, S(cx + o), h, v ? p.line : p.faint, !!v);
+    viz.line(g, 0, S(cy - o), w, S(cy - o), v ? p.line : p.faint, !!v);
+  }
+  ctx.save(); ctx.lineWidth = g.hair; ctx.strokeStyle = p.faint; ctx.setLineDash([2, 3]);
+  for (const r of [Math.sqrt(2), Math.sqrt(10), Math.sqrt(18)]) { ctx.beginPath(); ctx.arc(cx, cy, r * NORM * sc, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+  const hi = p.hi; // crosses: hairline in --hi over a --bg keyline, readable on a bright cluster or an empty ring
+  for (let li = 0; li < 4; li++) for (let lq = 0; lq < 4; lq++) {
+    const X = cx + LV[li] * NORM * sc, Y = cy - LV[lq] * NORM * sc;
+    ctx.save(); ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.setLineDash([1, 2]);
+    ctx.beginPath(); ctx.arc(X, Y, LIMIT * sc, 0, TAU); ctx.stroke(); ctx.restore();
+    ctx.strokeStyle = p.bg; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X - 8, S(Y)); ctx.lineTo(X + 8, S(Y)); ctx.moveTo(S(X), Y - 8); ctx.lineTo(S(X), Y + 8); ctx.stroke();
+    viz.line(g, X - 7, S(Y), X + 7, S(Y), hi); viz.line(g, S(X), Y - 7, S(X), Y + 7, hi);
+    const bits = (GRAY[li] << 2 | GRAY[lq]).toString(2).padStart(4, "0");
+    viz.text(g, bits, X + 8, Y - 38, p.dim, "left", "middle", true);
+  }
+  for (const v of [-1, -.5, .5, 1]) {
+    const lab = (v > 0 ? "+" : "-") + Math.abs(v).toFixed(1);
+    viz.text(g, lab, cx + v * sc, h - 6, p.dim, "center", "middle", true);
+    viz.text(g, lab, 3, cy - v * sc, p.dim, "left", "middle", true);
+  }
+  viz.text(g, "I", w - 4, cy - 7, p.ink, "right", "middle", true);
+  viz.text(g, "Q", cx + 5, 7, p.ink, "left", "middle", true);
+  viz.text(g, "lim " + (LIMIT * 100).toFixed(1) + " %", w - 4, 7, p.dim, "right", "middle", true);
+  const m = marks[0];
+  if (m) {
+    const X = cx + m.x * sc, Y = cy - m.y * sc, IX = cx + m.ix * sc, IY = cy - m.iy * sc;
+    viz.line(g, IX, IY, X, Y, p.accent);
+    ctx.fillStyle = p.accent; ctx.fillRect(Math.round(X) - 2, Math.round(Y) - 2, 4, 4);
+    viz.text(g, "e " + (m.e * 100).toFixed(1) + " %", X + 6, Y + 8, p.accent, "left", "middle", true);
+  }
+}
+
+function drawEye(g, P, ax, T) {
+  const { ctx, w, h, p } = g, G = eyeG, S = (v) => viz.snap(g, v);
+  P.draw(g, 1.5, 20);
+  ctx.font = "8px " + p.mono;
+  for (const v of [-2, 0, 2]) viz.line(g, 0, S(G.Y(v)), w, S(G.Y(v)), p.line, true);
+  for (const u of [-1, -.5, 0, .5, 1]) {
+    const x = S(G.X(u));
+    viz.line(g, x, G.ph - 2, x, G.ph + 2, p.dim);
+    if (u === 0) viz.line(g, x, 0, x, G.ph - 2, p.faint, true);
+    viz.text(g, u === 0 ? "0" : (u > 0 ? "+" : "-") + String(Math.abs(u)).replace(/^0/, "") + (u === 1 ? " UI" : ""), x, h - 5, p.dim, u === -1 ? "left" : u === 1 ? "right" : "center");
+  }
+  for (const v of [-3, -1, 1, 3]) viz.text(g, (v > 0 ? "+" : "-") + Math.abs(v), 2, G.Y(v), p.dim, "left", "middle", true);
+  ctx.strokeStyle = p.ink; ctx.lineWidth = g.hair;
+  const x0 = G.X(-MASK[2]), x1 = G.X(-MASK[1]), x2 = G.X(MASK[1]), x3 = G.X(MASK[2]), hp = MASK[0] / 8.8 * (G.ph - 8);
+  for (const c of [-2, 0, 2]) {
+    const y = G.Y(c);
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y - hp); ctx.lineTo(x2, y - hp); ctx.lineTo(x3, y); ctx.lineTo(x2, y + hp); ctx.lineTo(x1, y + hp); ctx.closePath(); ctx.stroke();
+  }
+  const lv = lastViol[ax];
+  if (lv && T - lv.t < 0.25) {
+    ctx.strokeStyle = p.accent; ctx.lineWidth = g.hair; ctx.beginPath();
+    lv.ys.forEach((y, x) => ctx.lineTo(x + .5, y)); ctx.stroke();
+  }
+}
+
+function drawSpec(g) {
+  const { ctx, w, h, p } = g, G = specG, S = (v) => viz.snap(g, v);
+  PS.draw(g, 1, 200);
+  ctx.font = "8px " + p.mono;
+  for (let dB = -50; dB >= -110; dB -= 10) viz.line(g, 0, S(G.Y(dB)), w, S(G.Y(dB)), p.line);
+  for (let f = -4; f <= 4; f++) if (f) viz.line(g, S(G.X(f)), 0, S(G.X(f)), G.ph, p.line);
+  viz.line(g, 0, S(G.ph), w, S(G.ph), p.faint);
+  for (const f of [-1.5625, 1.5625]) viz.line(g, S(G.X(f)), 10, S(G.X(f)), G.ph, p.dim, true);
+  const br = (f0, f1, lab) => { const a = G.X(f0), b = G.X(f1); viz.line(g, a, S(4), b, S(4), p.dim); viz.line(g, S(a), 4, S(a), 8, p.dim); viz.line(g, S(b), 4, S(b), 8, p.dim); viz.text(g, lab, (a + b) / 2, 11, p.ink, "center", "middle", true); };
+  br(-1.5625, 1.5625, "CH 3.125"); br(-5.3125, -2.1875, "ADJ L"); br(2.1875, 5.3125, "ADJ U");
+  ctx.strokeStyle = p.hi; ctx.lineWidth = g.hair; ctx.beginPath();
+  for (const side of [-1, 1]) SEM.forEach(([f, dc], i) => { const x = G.X(side * f), y = S(G.Y(P0 + dc)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+  viz.text(g, "SEM", G.X(-2.5), G.Y(P0 - 38) - 6, p.ink, "center", "middle", true);
+  for (let dB = -50; dB >= -110; dB -= 10) viz.text(g, dB, 2, G.Y(dB), p.dim, "left", "middle", true);
+  for (const [f, lab] of [[-5, "-5"], [-2.5, "-2.5"], [0, "CF"], [2.5, "+2.5"], [5, "+5 MHz"]]) viz.text(g, lab, G.X(f), h - 5, p.dim, f === -5 ? "left" : f === 5 ? "right" : "center");
+  const mx = G.X(SPUR[0]), my = G.Y(SPUR[1] + 1);
+  ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(mx - 3, my - 9); ctx.lineTo(mx + 3, my - 9); ctx.lineTo(mx, my - 4); ctx.fill();
+  viz.text(g, "M1", mx, my - 15, p.ink, "center", "middle", true);
+  viz.text(g, "M1 " + sgn(SPUR[0], 3) + " MHz " + (SPUR[1] + snap.spurJ).toFixed(1) + " dBm", w - 3, 22, p.ink, "right", "middle", true);
+  const it = intfAt(snap.t);
+  if (it) {
+    const lev = CW_DBM + 20 * Math.log10(it.e), x2 = G.X(it.f), y2 = G.Y(lev + 2);
+    ctx.fillStyle = p.hi; ctx.beginPath(); ctx.moveTo(x2 - 3, y2 - 9); ctx.lineTo(x2 + 3, y2 - 9); ctx.lineTo(x2, y2 - 4); ctx.fill();
+    viz.text(g, "M2", x2 - 6, y2 - 7, p.ink, "right", "middle", true);
+    viz.text(g, "M2 CW " + sgn(it.f, 3) + " MHz " + lev.toFixed(1) + " dBm", w - 3, 33, p.ink, "right", "middle", true);
+  }
+}
+
+const WF_ROWS = 30;
+function drawWaterfall(cv) { // newest row on top
+  const g = viz.setup(cv), ink = viz.rgb(g.p.ink), R = wfRows.length, nc = wfRows[0].length;
+  viz.raster(g, (d) => {
+    for (let y = 0; y < g.H; y += g.cell) {
+      const row = wfRows[Math.min(R - 1, Math.floor(y / g.H * WF_ROWS))];
+      if (!row) continue;
+      for (let x = 0; x < g.W; x += g.cell) {
+        const q = viz.quant(row[Math.min(nc - 1, Math.floor(x / g.W * nc))], viz.bayer(g, x, y), 5);
+        if (q) viz.put(d, g, x, y, ink, Math.round(q * 255));
+      }
+    }
+  });
+}
+
+function drawHist(cv, s) {
+  const g = viz.setup(cv), { ctx, w, h, p } = g, B = 11, ph = h - B, mx = Math.max(...s.hist), bw = w / 16, S = (v) => viz.snap(g, v);
+  ctx.font = "8px " + p.mono;
+  viz.line(g, 0, S(ph), w, S(ph), p.faint);
+  s.hist.forEach((v, i) => {
+    const bh = Math.round(Math.sqrt(v / mx) * (ph - 2));
+    ctx.fillStyle = p.dim; ctx.fillRect(Math.round(i * bw), ph - bh, Math.round(bw) - 1, bh);
+    ctx.fillStyle = p.ink; ctx.fillRect(Math.round(i * bw), ph - bh, Math.round(bw) - 1, g.hair);
+  });
+  const xe = S(s.evm * 100 / 32 * w), xl = S(LIMIT * 100 / 32 * w);
+  viz.line(g, xe, 0, xe, ph, p.hi);
+  viz.line(g, xl, 0, xl, ph, p.ink, true);
+  viz.text(g, "lim", xl + 3, 5, p.ink, "left", "middle", true);
+  for (const v of [0, 8, 16, 24, 32]) viz.text(g, v, v / 32 * w, h - 4, p.dim, v === 0 ? "left" : v === 32 ? "right" : "center");
+}
+
+function drawTaps(cv, taps) {
+  const g = viz.setup(cv), { ctx, w, h, p } = g, B = 11, ph = h - B, L = 18, pw = w - L - 4, S = (v) => viz.snap(g, v);
+  const Y = (db) => 3 + (-db / 50) * (ph - 6);
+  ctx.font = "8px " + p.mono;
+  for (const db of [-20, -40]) { viz.line(g, L, S(Y(db)), w, S(Y(db)), p.line, true); viz.text(g, db, 0, Y(db), p.dim, "left"); }
+  viz.text(g, "0", 0, Y(0) + 2, p.dim, "left");
+  viz.line(g, L, S(ph), w, S(ph), p.faint);
+  taps.forEach((c, i) => {
+    const x = S(L + (i + .5) / 15 * pw), db = Math.max(-50, 20 * Math.log10(Math.hypot(c[0], c[1]) + 1e-9)), y = Y(db), main = i === 7;
+    viz.line(g, x, ph, x, y, main ? p.hi : p.ink);
+    ctx.fillStyle = main ? p.hi : p.ink; ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    if (i % 2 === 1 || main) viz.text(g, i - 7 > 0 ? "+" + (i - 7) : i - 7, x, h - 4, main ? p.ink : p.dim, "center");
+  });
+}
+
+function drawChan(cv, H) {
+  const g = viz.setup(cv), { ctx, w, h, p } = g, B = 11, ph = h - B, S = (v) => viz.snap(g, v);
+  const Ym = (db) => 3 + (1.2 - db) / 2.4 * (ph - 6), Yg = (ns) => 3 + (60 - ns) / 120 * (ph - 6), X = (i) => i / (H.length - 1) * w;
+  ctx.font = "8px " + p.mono;
+  viz.line(g, 0, S(Ym(0)), w, S(Ym(0)), p.line);
+  viz.line(g, 0, S(ph), w, S(ph), p.faint);
+  ctx.strokeStyle = p.dim; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.beginPath(); H.forEach((v, i) => ctx.lineTo(X(i), Yg(v.gd))); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = p.hi; ctx.lineWidth = 1; ctx.beginPath(); H.forEach((v, i) => ctx.lineTo(X(i), Ym(v.db))); ctx.stroke();
+  viz.text(g, "+1 dB", 2, Ym(1), p.dim, "left", "middle", true); viz.text(g, "-1", 2, Ym(-1), p.dim, "left", "middle", true);
+  viz.text(g, "+50 ns", w - 2, Yg(50), p.dim, "right", "middle", true); viz.text(g, "-50", w - 2, Yg(-50), p.dim, "right", "middle", true);
+  for (const [u, lab] of [[0, "-1.56"], [.5, "0"], [1, "+1.56 MHz"]]) viz.text(g, lab, u * w, h - 4, p.dim, u === 0 ? "left" : u === 1 ? "right" : "center");
+}
+
+// multipath: [delay in symbols, amplitude, phase deg, drift rad/s]
+const ECHO = [[2, 0.072, -35, 0.21], [-1, 0.031, 120, -0.34], [5, 0.018, 60, 0.47]];
+function channelAt(t) {
+  const ech = ECHO.map(([d, a, ph, dr], i) => [d, a * (1 + 0.12 * nz1(t * .3, 40 + i)), ph * D2R + dr * t]);
+  const Hf = (fs) => { let re = 1, im = 0; for (const [d, a, ph] of ech) { const q = ph - TAU * fs * d; re += a * Math.cos(q); im += a * Math.sin(q); } return [re, im]; };
+  const N = 64, taps = [];
+  for (let n = -7; n <= 7; n++) {
+    let re = 0, im = 0;
+    for (let q = 0; q < N; q++) { const [hr, hi] = Hf(q / N), m = hr * hr + hi * hi, ir = hr / m, ii = -hi / m, a = TAU * q * n / N; re += ir * Math.cos(a) - ii * Math.sin(a); im += ir * Math.sin(a) + ii * Math.cos(a); }
+    taps.push([re / N, im / N]);
+  }
+  const H = [], df = 1e-4;
+  for (let i = 0; i <= 60; i++) {
+    const fs = (-0.625 + 1.25 * i / 60), [a, b] = Hf(fs), [c, d] = Hf(fs + df);
+    const ph1 = Math.atan2(b, a), ph2 = Math.atan2(d, c);
+    let dp = ph2 - ph1; if (dp > Math.PI) dp -= TAU; if (dp < -Math.PI) dp += TAU;
+    H.push({ db: 10 * Math.log10(a * a + b * b), gd: -dp / (TAU * df * RS) * 1e9 });
+  }
+  return { taps, H };
+}
+
+// ---------------- DOM ----------------
+const EUNIT = (v, u) => v + "<small>" + u + "</small>";
+function renderDom(s) {
+  $("m-evm").innerHTML = num(s.evm * 100, 2, "%");
+  $("m-mer").innerHTML = num(s.mer, 1, "dB");
+  const [mant, ex] = s.ber.toExponential(1).split("e");
+  $("m-ber").innerHTML = mant + '<span class="lo">e' + ex + "</span>";
+  $("m-cfo").innerHTML = num(s.cfo, 1, "Hz", true);
+  const low = s.mer < 18;
+  $("m-lock").textContent = low ? "Low MER" : "Lock"; $("m-lock").classList.toggle("iu-accent", low);
+  $("m-lockn").textContent = low ? "EQ hold" : "4/4";
+  $("errs").innerHTML = [
+    ["EVM rms", EUNIT((s.evm * 100).toFixed(2), "%")], ["EVM peak", EUNIT((s.pk * 100).toFixed(1), "%")],
+    ["Mag err", EUNIT((s.mag * 100).toFixed(2), "%")], ["Phase err", EUNIT(s.ph.toFixed(2), "°")],
+    ["MER", EUNIT(s.mer.toFixed(2), "dB")], ["Es/N0", EUNIT(s.mer.toFixed(1), "dB")], ["Eb/N0", EUNIT((s.mer - 6.02).toFixed(1), "dB")],
+    ["IQ offset", EUNIT(s.iqo.toFixed(1), "dB")], ["Gain imb", EUNIT(s.gain.toFixed(3), "dB")], ["Quad err", EUNIT(s.quad.toFixed(2), "°")],
+    ["Freq err", EUNIT(sgn(s.cfo, 1), "Hz")], ["Clk err", EUNIT(sgn(s.clk, 2), "ppm")], ["Rho", s.rho.toFixed(4).replace(/^0/, "")],
+  ].map(([k, v]) => "<span>" + k + "</span><span>" + v + "</span>").join("");
+  $("rings").innerHTML = "<tr><th>Ring</th><th class=n>Pts</th><th class=n>EVM %</th><th class=n>Phase °</th></tr>" +
+    s.rings.map((r, i) => "<tr><td>" + ["Inner", "Mid", "Outer"][i] + "</td><td class=n>" + [4, 8, 4][i] + "</td><td class='n hi'>" + (r.evm * 100).toFixed(2) + "</td><td class=n>" + r.ph.toFixed(2) + "</td></tr>").join("");
+  for (const [id, ax] of [["eye-i-meta", 0], ["eye-q-meta", 1]]) {
+    const hits = s.eyeHit[ax];
+    $(id).innerHTML = "H " + Math.round(s.eyeH * 100) + " % · W " + s.eyeW.toFixed(2).replace(/^0/, "") + " UI · " +
+      (hits >= 0.5 ? '<span class="iu-accent">mask ' + Math.round(hits) + "/s</span>" : "mask 0");
+  }
+  // spectrum readouts
+  const chp = CHP + 10 * Math.log10(1 + s.inb) + (hash(s.k, 9) - .5) * .12;
+  const acp = 10 * Math.log10(10 ** (-48.6 / 10) + 10 ** (CW_DBC / 10) * s.adj) + (hash(s.k, 10) - .5) * .2;
+  $("s-pwr").innerHTML = num(chp, 1, "dBm");
+  $("s-acp").innerHTML = num(acp, 1, "dBc");
+  $("s-obw").innerHTML = num(3.04 + (hash(s.k, 11) - .5) * .02, 2, "MHz");
+  $("s-mask").textContent = s.maskFail ? "Fail" : "Pass"; $("s-mask").classList.toggle("iu-accent", s.maskFail);
+  const it = intfAt(s.t);
+  $("wf-meta").textContent = it ? "CW " + sgn(it.f, 2) + " MHz · drift " + sgn(it.df, 2) + " MHz/s" : "clear · 10 rows/s";
+  // symbol table
+  $("syms").innerHTML = "<tr><th>Sym #</th><th class=n>I</th><th class=n>Q</th><th>Hex</th><th>Bits</th><th class=n>|e| %</th><th class=n>∠e °</th><th>Ring</th></tr>" +
+    marks.map((m, i) => {
+      const v = GRAY[m.di] << 2 | GRAY[m.dq];
+      return "<tr" + (i ? "" : ' class="is-on"') + "><td class=d>" + thou(m.sn) + "</td><td class=n>" + sgn(m.x, 3) + "</td><td class=n>" + sgn(m.y, 3) +
+        "</td><td class=hi>" + v.toString(16).toUpperCase() + "</td><td>" + v.toString(2).padStart(4, "0") + "</td><td class=n>" + (m.e * 100).toFixed(1) +
+        "</td><td class=n>" + sgn(m.dphi / D2R, 2) + "</td><td class=d>" + ["IN", "MID", "OUT"][m.ring] + "</td></tr>";
+    }).join("");
+  $("sym-meta").textContent = "4 of " + thou(s.t * RS) + " · 4 b/sym";
+  $("f-fec-n").textContent = String(Math.floor(s.t * RS * 4 * 0.75 / 48600)).padStart(6, "0").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  $("cl-meta").textContent = "rms " + rms(clBuf).toFixed(2) + "° · 4 s";
+  $("tl-meta").textContent = "rms " + rms(tlBuf).toFixed(2) + " %UI · 4 s";
+  const ch = channelAt(s.t);
+  drawTaps($("taps"), ch.taps); drawChan($("chan"), ch.H);
+  drawHist($("hist"), s);
+  viz.linePlot($("trend"), [trend], { min: 0, max: 20, fill: true, yTicks: [10], refLines: [{ value: LIMIT * 100, label: "lim" }] });
+}
+const rms = (a) => Math.sqrt(a.reduce((m, v) => m + v * v, 0) / (a.length || 1));
+
+// ---------------- loop ----------------
+let lastT = null, kDone = null, seen = -1, wfSeen = null;
+iuLoop((frame, T) => {
+  const gC = viz.setup($("cst")), gI = viz.setup($("eye-i")), gQ = viz.setup($("eye-q")), gS = viz.setup($("spec"));
+  PC.fit(gC);
+  if (PEI.fit(gI) | PEQ.fit(gQ) || !eyeG) eyeG = eyeGeom(gI);
+  if (PS.fit(gS) || !specG) specG = specGeom(gS);
+  if (lastT !== null) { const dt = T - lastT; for (const P of [PC, PEI, PEQ, PS]) P.fade(dt); }
+  lastT = T;
+  const kNow = Math.floor(T / Q) - 1, kMin = kNow - Math.round(PRE_MEAS / Q);
+  for (let k = kDone === null ? kMin : Math.max(kDone + 1, kMin); k <= kNow; k++) slice(k, T, (k + 1) * Q > T - PRE_FULL);
+  kDone = kNow;
+  if (snap.n !== seen) { seen = snap.n; renderDom(snap); }
+  drawCst(gC); drawEye(gI, PEI, 0, T); drawEye(gQ, PEQ, 1, T); drawSpec(gS);
+  if (wfRows[0] !== wfSeen) { wfSeen = wfRows[0]; drawWaterfall($("wf")); }
+  viz.linePlot($("cl"), [clBuf], { min: -4.5, max: 4.5, yTicks: [-3, 0, 3], format: (v) => (v > 0 ? "+" : "") + v });
+  viz.linePlot($("tl"), [tlBuf], { min: -5, max: 5, yTicks: [-3, 0, 3], format: (v) => (v > 0 ? "+" : "") + v });
+});
+</script>
+</body>
+</html>
