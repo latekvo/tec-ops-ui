@@ -7,6 +7,7 @@ var GROUPS = [
     ["market-terminal", 1440, 900, "Market terminal"],
     ["agent-console", 1440, 900, "Agent swarm console"],
     ["icu-monitor", 1440, 900, "ICU monitor"],
+    ["radio-telescope", 1440, 900, "Radio telescope"],
     ["rail-dispatch", 1440, 900, "Rail dispatch"],
   ]],
   ["Tools", "1194 × 834", [

@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Radio telescope</title>
+<link rel="stylesheet" href="../kit/fonts.css">
+<link rel="stylesheet" href="../kit/instrument.css">
+<style>
+  html, body { margin: 0; width: 1440px; height: 900px; overflow: hidden; }
+  body { display: grid; grid-template-columns: 600px minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 8px; box-sizing: border-box; }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+  .iu-panel { min-height: 0; overflow: hidden; }
+  #sps { flex: 0 0 474px; }
+  #rfi { flex: 1 1 0; }
+  #tim, #drv { flex: none; }
+  #sch { flex: 1 1 0; }
+  .iu-table td { padding-top: 1px; padding-bottom: 0; line-height: 14px; }
+  .iu-log { line-height: 13px; }
+  .iu-log > .is-on { color: var(--accent) !important; }
+  .iu-log > .is-next { color: var(--hi) !important; }
+  .iu-table td:first-child { color: var(--hi); }
+  .iu-table tr.is-dim td { color: var(--dim); }
+  #drv .iu-params { --cols: 2; gap: 5px 14px; }
+  .iu .lc { text-transform: none; }
+  #r-now { height: calc(var(--fs-num) * 1.05); padding-top: 12px; } /* on the baseline of the numbers beside it */
+</style>
+</head>
+<body class="iu">
+
+  <!-- fold: pulse stack -->
+  <article class="iu-panel" id="fold">
+    <header class="iu-head">Pulse fold</header>
+    <div class="iu-metrics">
+      <div class="iu-metric" style="flex: 1.6 1 0"><span class="iu-label">P topo · bary 3.418302114 ms</span><span class="iu-num" id="h-p">0</span></div>
+      <div class="iu-metric"><span class="iu-label">S/N · integrated</span><span class="iu-num" id="h-snr">0</span></div>
+      <div class="iu-metric"><span class="iu-label">Sub-ints</span><span class="iu-num" id="h-n">0</span></div>
+    </div>
+    <div class="iu-section">
+      <div class="iu-section-head"><span>Pulse stack · 64 × 4 s · 256 bins</span><span>Scan time · newest front</span></div>
+      <div class="iu-viz is-fill"><canvas id="h-stack"></canvas></div>
+    </div>
+    <div class="iu-row">
+      <div class="iu-section" style="flex: 1.55 1 0"><div class="iu-section-head"><span>Integrated · res ×20</span><span id="h-w50">W50</span></div><div class="iu-viz" style="--h: 104px"><canvas id="h-prof"></canvas></div></div>
+      <div class="iu-section"><div class="iu-section-head"><span>Sub-bands · 16</span><span id="h-ddm">ΔDM</span></div><div class="iu-viz" style="--h: 104px"><canvas id="h-sub"></canvas></div></div>
+    </div>
+    <dl class="iu-tblock"><div><dt>Pulsar</dt><dd>J2035+1350</dd></div><div><dt>Band</dt><dd>L · 1150-1650 MHz</dd></div><div><dt>Sub-int</dt><dd id="h-intn">0000 · 0.0/4.0 s · S/N 00.0</dd></div><div><dt>Sheet</dt><dd>1/6</dd></div><div><dt>Id</dt><dd>FLD-1</dd></div></dl>
+  </article>
+
+  <div class="col">
+    <!-- single-pulse search -->
+    <article class="iu-panel" id="sps">
+      <header class="iu-head">Single pulse search</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">S/N ≥ 7 · 10 min</span><span class="iu-num" id="s-n">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Giant pulses</span><span class="iu-num" id="s-gp">0</span></div>
+        <div class="iu-metric"><span class="iu-label" id="s-bestl">Best cand</span><span class="iu-num" id="s-best">0</span></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Latest pulse · raw | dedisp</span><span id="s-dsm">1024 ch · 64 µs</span></div>
+        <div class="iu-viz" style="--h: 112px"><canvas id="s-ds"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>DM × time · 60 s</span><span>Area = S/N · cut 7.0</span></div>
+        <div class="iu-viz is-fill"><canvas id="s-dmt"></canvas></div>
+      </div>
+      <table class="iu-table" id="s-tab"></table>
+      <dl class="iu-tblock"><div><dt>DM</dt><dd>0-1000</dd></div><div><dt>Trials</dt><dd>1280</dd></div><div><dt>Dedisp</dt><dd id="s-ddn">0.37× RT · GPU 0</dd></div><div><dt>Sheet</dt><dd>2/6</dd></div><div><dt>Id</dt><dd>SPS-2</dd></div></dl>
+    </article>
+
+    <!-- RFI -->
+    <article class="iu-panel" id="rfi">
+      <header class="iu-head">RFI monitor</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Flagged</span><span class="iu-num" id="r-flag">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Zapped</span><span class="iu-num" id="r-zap">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Now</span><span class="iu-word" id="r-now">Quiet</span></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Bandpass · XX+YY</span><span>dB · masks hatched</span></div>
+        <div class="iu-viz" style="--h: 84px"><canvas id="r-bp"></canvas></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Occupancy · per sub-int</span><span>64 × 4 s · newest top</span></div>
+        <div class="iu-viz is-fill"><canvas id="r-occ"></canvas></div>
+      </div>
+      <table class="iu-table" id="r-tab"></table>
+      <dl class="iu-tblock"><div><dt>Channels</dt><dd>1024 × 0.49 MHz</dd></div><div><dt>Kurtosis</dt><dd class="lc">3σ</dd></div><div><dt>Radar rot</dt><dd id="r-skn">000</dd></div><div><dt>Sheet</dt><dd>4/6</dd></div><div><dt>Id</dt><dd>RFI-4</dd></div></dl>
+    </article>
+  </div>
+
+  <div class="col">
+    <!-- timing -->
+    <article class="iu-panel" id="tim">
+      <header class="iu-head">Timing</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">RMS post-fit</span><span class="iu-num" id="t-rms">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Chi² red</span><span class="iu-num" id="t-chi">0</span></div>
+        <div class="iu-metric"><span class="iu-label">TOAs</span><span class="iu-num" id="t-n">0</span></div>
+      </div>
+      <div class="iu-section">
+        <div class="iu-section-head"><span>Residuals · MJD 58500-61391</span><span>Pre ±40 · post ±3 <span class="lc">µs</span></span></div>
+        <div class="iu-viz" style="--h: 106px"><canvas id="t-res"></canvas></div>
+      </div>
+      <table class="iu-table" id="t-tab"></table>
+      <dl class="iu-tblock"><div><dt>Pulsar</dt><dd>J2035+1350</dd></div><div><dt>Fit</dt><dd>GLS · 14 free</dd></div><div><dt>Iter</dt><dd id="t-fitn">1/6</dd></div><div><dt>Sheet</dt><dd>3/6</dd></div><div><dt>Id</dt><dd>TIM-3</dd></div></dl>
+    </article>
+
+    <!-- drive + receiver -->
+    <article class="iu-panel" id="drv">
+      <header class="iu-head">Alt-az drive</header>
+      <div class="iu-metrics">
+        <div class="iu-metric"><span class="iu-label">Azimuth</span><span class="iu-num is-sm" id="d-az">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Elevation</span><span class="iu-num is-sm" id="d-el">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Track err</span><span class="iu-num is-sm" id="d-err">0</span></div>
+        <div class="iu-metric"><span class="iu-label">Wind</span><span class="iu-num is-sm" id="d-wind">0</span></div>
+      </div>
+      <div class="iu-row">
+        <div class="iu-viz" style="--h: 148px; flex: 0 0 148px"><canvas id="d-sky"></canvas></div>
+        <div class="iu-section" style="gap: 7px">
+          <div class="iu-params" id="d-par"></div>
+          <div class="iu-meters" id="d-rx"></div>
+        </div>
+      </div>
+      <div class="iu-seg"><button>Stow</button><button>Park</button><button>Slew</button><button class="is-on">Track</button><button>Raster</button></div>
+      <dl class="iu-tblock"><div><dt>Dish</dt><dd>Strell Ridge 64 m</dd></div><div><dt>UTC</dt><dd id="d-utc">00:00:00</dd></div><div><dt>MJD</dt><dd id="d-mjd">00000.0000</dd></div><div><dt>Sheet</dt><dd>5/6</dd></div><div><dt>Id</dt><dd>ANT-5</dd></div></dl>
+    </article>
+
+    <!-- schedule -->
+    <article class="iu-panel" id="sch">
+      <header class="iu-head">Schedule</header>
+      <div class="iu-viz is-fill" style="--h: 70px"><canvas id="c-tl"></canvas></div>
+      <div class="iu-log" id="c-log"></div>
+      <dl class="iu-tblock"><div><dt>Session</dt><dd>26-351</dd></div><div><dt>Block</dt><dd id="c-sesn">00/00</dd></div><div><dt>Ends</dt><dd id="c-end">00:00 LST</dd></div><div><dt>Sheet</dt><dd>6/6</dd></div><div><dt>Id</dt><dd>SCH-6</dd></div></dl>
+    </article>
+  </div>
+
+<script src="../kit/viz.classic.js"></script>
+<script src="../kit/gallery.js"></script>
+<script>  const $ = (id) => document.getElementById(id);
+  const TAU = Math.PI * 2, D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const pad = (n, k = 2) => String(Math.floor(n)).padStart(k, "0");
+  const hash = (x, y, s = 0) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s, 2246822519); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  const noise1 = (x, s = 0) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash(i, 0, s) * (1 - u) + hash(i + 1, 0, s) * u; };
+  const noise2 = (x, y, s = 0) => { const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, su = u * u * (3 - 2 * u), sv = v * v * (3 - 2 * v);
+    const a = hash(xi, yi, s), b = hash(xi + 1, yi, s), c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+    return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv; };
+  const gauss = (a, b, s) => Math.sqrt(-2 * Math.log(1 - hash(a, b, s))) * Math.cos(TAU * hash(a, b, s + 1));
+  const num = (v, d, unit = "") => { const s = Math.abs(v).toFixed(d), [i, f] = s.split("."), sg = v < 0 && +s ? "-" : "";
+    return `${sg}${i}${f ? `<span class="lo">.${f}</span>` : ""}${unit ? `<span class="unit">${unit}</span>` : ""}`; };
+  const hms = (s, sep = ":") => { s = ((s % 86400) + 86400) % 86400; return `${pad(s / 3600)}${sep}${pad((s / 60) % 60)}${sep}${pad(s % 60)}`; };
+  const hm = (s) => { s = ((s % 86400) + 86400) % 86400; return `${pad(s / 3600)}:${pad((s / 60) % 60)}`; };
+  const mix = (a, b, k) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * k)).join(",")})`;
+  const panelOf = (el) => getComputedStyle(el).getPropertyValue("--panel").trim();
+
+  // ---------- pulsar, band, site ----------
+  const P0 = 3.418302114e-3, F0 = 1 / P0, F1 = -1.0332e-15;  // barycentric
+  const DM_FOLD = 37.196, DM_TIM = 37.2143, DDM = DM_TIM - DM_FOLD;
+  const PB = 9.86412, A1 = 6.5321, TASC = 61388.2071;          // binary: days, lt-s, MJD
+  const F_LO = 1.15, F_HI = 1.65, F_C = 1.4;                    // GHz
+  const KDM = 4.148808e-3;                                      // s per (pc cm⁻³) at 1 GHz
+  const SUB = 4, NSTACK = 64, NB = 256, N_SCAN = 900;
+  const SUB_OFF = 412 * SUB + 2.6;                              // scan time at page load
+  const UTC0 = 13 * 3600 + 6 * 60 + 58, MJD0 = 61391 + UTC0 / 86400;
+  const LST0 = 19 * 3600 + 58 * 60 + 12, SID = 1.00273791;
+  const LAT = 49.82 * D2R, SRC = { ra: 20 + 35 / 60 + 21 / 3600, dec: 13.8444 };
+  const SUN = { ra: 17.70, dec: -23.41 };
+
+  const scanT = (t) => SUB_OFF + t;
+  const lstAt = (t) => LST0 + t * SID;
+  function altaz(raH, decD, lstS) { // hour angle from LST seconds; az from north through east
+    const ha = (lstS / 3600 - raH) * 15 * D2R, dec = decD * D2R;
+    const se = Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(ha), el = Math.asin(se);
+    const az = Math.atan2(-Math.cos(dec) * Math.sin(ha), Math.sin(dec) * Math.cos(LAT) - Math.cos(dec) * Math.sin(LAT) * Math.cos(ha));
+    return { el: el * R2D, az: ((az * R2D) % 360 + 360) % 360, ha: ((lstS / 3600 - raH + 36) % 24) - 12 };
+  }
+  const parAngle = (haH, decD) => { const h = haH * 15 * D2R, d = decD * D2R; return Math.atan2(Math.sin(h), Math.tan(LAT) * Math.cos(d) - Math.sin(d) * Math.cos(h)) * R2D; };
+
+  // main pulse, trailing component, precursor; interpulse half a turn later
+  const COMPS = [[0.250, 0.0062, 1.0], [0.2615, 0.0105, 0.38], [0.2335, 0.0055, 0.16], [0.7495, 0.0095, 0.24], [0.7635, 0.006, 0.08]];
+  const tmplAt = (ph) => { let v = 0; for (const [c, w, a] of COMPS) { let d = ph - c; d -= Math.round(d); v += a * Math.exp(-0.5 * (d / w) ** 2); } return v; };
+  const TMPL = Float32Array.from({ length: NB }, (_, i) => tmplAt((i + .5) / NB));
+  const TMAX = Math.max(...TMPL); for (let i = 0; i < NB; i++) TMPL[i] /= TMAX;
+  const ON = [0.222, 0.284], SIGMA = 0.026, SN1 = 41;              // on-pulse window, per-sub-int noise, S/N at gain 1
+
+  // diffractive scintillation: gain drifting over ~10 sub-ints
+  const scint = (n) => { const a = noise1(n / 10.5, 3), b = noise1(n / 3.1, 5); return 0.1 + 1.45 * a * a + 0.32 * b; };
+  const SUBS = new Map();
+  function subint(n) {
+    let s = SUBS.get(n);
+    if (s) return s;
+    const g = scint(n), arr = new Float32Array(NB), r = hash(n, 0, 41);
+    const zap = r < 0.03, spike = !zap && r < 0.13, ripple = !zap && !spike && r < 0.17;
+    if (!zap) {
+      const sb = hash(n, 1, 43) * NB | 0, sa = 0.35 + 1.1 * hash(n, 2, 43), k = 3 + (hash(n, 3, 43) * 9 | 0), ph = hash(n, 4, 43) * TAU;
+      for (let i = 0; i < NB; i++) {
+        let v = g * TMPL[i] + SIGMA * gauss(n, i, 11);
+        if (spike && i === sb) v += sa;
+        if (ripple) v += 0.09 * Math.sin(TAU * k * i / NB + ph);
+        arr[i] = v;
+      }
+    }
+    s = { n, g, arr, zap, rfi: spike ? "spike" : ripple ? "ripple" : "", snr: zap ? 0 : g * SN1 };
+    SUBS.set(n, s);
+    if (SUBS.size > 160) for (const k of SUBS.keys()) if (k < n - 120) SUBS.delete(k);
+    return s;
+  }
+  function current(c, frac, t) { // sub-int being integrated: signal grows with time, noise with its square root
+    const g = scint(c), arr = new Float32Array(NB), q = Math.floor(t * 10);
+    for (let i = 0; i < NB; i++) arr[i] = frac * g * TMPL[i] + SIGMA * Math.sqrt(frac) * gauss(q, i, 13);
+    return { n: c, g, arr, zap: false, rfi: "", snr: g * SN1 * Math.sqrt(frac) };
+  }
+  const SCINT_CUM = [0];
+  const scintSum = (n) => { while (SCINT_CUM.length <= n) { const k = SCINT_CUM.length - 1; SCINT_CUM.push(SCINT_CUM[k] + (hash(k, 0, 41) < .03 ? 0 : scint(k))); } return SCINT_CUM[n]; };
+  // ---------- fold: hidden-line pulse stack ----------
+  function ridge(g, xs, ys, base, fill, stroke, lw = 1, dash) { // fill under the line to the baseline hides the ridges behind
+    const { ctx } = g, n = xs.length;
+    ctx.beginPath(); ctx.moveTo(xs[0], base + 1);
+    for (let i = 0; i < n; i++) ctx.lineTo(xs[i], ys[i]);
+    ctx.lineTo(xs[n - 1], base + 1); ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) ctx[i ? "lineTo" : "moveTo"](xs[i], ys[i]);
+    ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+  }
+  const XS = new Float32Array(NB), YS = new Float32Array(NB);
+  function drawStack(cv, t) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, PANEL = panelOf(cv), ink = viz.rgb(p.ink), faint = viz.rgb(p.faint);
+    const T = scanT(t), c = Math.floor(T / SUB), into = T - c * SUB, frac = into / SUB;
+    const e = (() => { const u = clamp(into / 0.7); return u * u * (3 - 2 * u); })();
+    const x0 = 44, x1 = w - 38, y0 = h - 34, yB = 112, vx = x0 + (x1 - x0) * 0.7, sB = 0.72;
+    const D = NSTACK * sB / (1 - sB), yh = (yB - y0 * sB) / (1 - sB);
+    const S = (d) => D / (D + d), Y = (d) => yh + (y0 - yh) * S(d), X = (ph, d) => vx + (x0 + ph * (x1 - x0) - vx) * S(d);
+    const AMP = 66;
+
+    // floor: phase grid converging on the vanishing point, drawn first so the ridges hide it
+    for (const ph of [0, .125, .25, .375, .5, .625, .75, .875, 1]) viz.line(g, X(ph, 0), Y(0), X(ph, NSTACK), Y(NSTACK), ph % .25 ? p.line : p.faint);
+    for (const ph of ON) viz.line(g, X(ph, 0), Y(0), X(ph, NSTACK), Y(NSTACK), p.dim, true);
+
+    const rows = [];
+    for (let m = NSTACK - 1; m >= 0; m--) { const n = c - 1 - m; if (n >= 0) rows.push([subint(n), m + e, m === NSTACK - 1 ? 1 - e : 1]); }
+    rows.push([current(c, frac, t), 0, 1]);
+    ctx.font = `8px ${p.mono}`;
+    for (const [s, d, alpha] of rows) {
+      const k = S(d), base = Y(d), now = s.n === c, col = now ? p.accent : mix(ink, faint, Math.pow(d / NSTACK, 1.1) * 0.62);
+      ctx.globalAlpha = alpha;
+      for (let i = 0; i < NB; i++) { XS[i] = X((i + .5) / NB, d); YS[i] = base - AMP * k * Math.min(2.7, s.arr[i]); }
+      if (s.zap) ridge(g, XS, YS, base, PANEL, p.dim, g.hair, [2, 2]);
+      else ridge(g, XS, YS, base, PANEL, col, now ? 1.25 : 1);
+      const rx = X(1, d) + 5, ry = viz.snap(g, base);
+      viz.line(g, rx, ry, rx + (s.zap ? 26 : clamp(s.snr / 90) * 26), ry, now ? p.accent : s.rfi ? p.hi : p.dim, s.zap);
+      if (s.n % 8 === 0 || now) viz.text(g, `${pad(s.n * SUB / 60)}:${pad((s.n * SUB) % 60)}`, X(0, d) - 5, base, now ? p.accent : p.dim, "right", "middle");
+      ctx.globalAlpha = 1;
+    }
+
+    const ya = y0 + 7;
+    for (let k = 0; k <= 16; k++) { const ph = k / 16, x = viz.snap(g, X(ph, 0)); viz.line(g, x, ya, x, ya + (k % 4 ? 2 : 4), p.dim); }
+    for (const ph of [0, .25, .5, .75, 1]) {
+      const x = X(ph, 0), al = ph === 0 ? "left" : ph === 1 ? "right" : "center";
+      viz.text(g, ph.toFixed(2), x, ya + 11, p.ink, al, "middle");
+      viz.text(g, `${(ph * P0 * 1e3).toFixed(3)} ms`, x, ya + 21, p.dim, al, "middle");
+    }
+    const ox0 = X(ON[0], 0), ox1 = X(ON[1], 0), oy = viz.snap(g, y0 + 3);
+    viz.line(g, ox0, oy, ox1, oy, p.ink); viz.line(g, viz.snap(g, ox0), oy - 2, viz.snap(g, ox0), oy + 2, p.ink); viz.line(g, viz.snap(g, ox1), oy - 2, viz.snap(g, ox1), oy + 2, p.ink);
+    viz.text(g, "Phase", X(1, 0) + 5, ya + 11, p.dim, "left", "middle");
+    viz.text(g, "S/N", X(1, 0) + 5, y0 + 1 - 14, p.dim, "left", "middle");
+
+    // annotations in the empty corner left by the perspective
+    const L = [["Scan", `${pad(T / 60)}:${pad(T % 60)} / 60:00`], ["Ephem", "TIM-3 · 26-344"], ["Fold P", `${(P0 * 1e3).toFixed(6)} ms`], ["Fold DM", `${DM_FOLD.toFixed(3)} pc cm⁻³`], ["Scint", "Δt 1.2 min · Δν 21 MHz"], ["S/N bar", "bright = RFI · dashed = zapped"]];
+    L.forEach(([k, v], i) => { viz.text(g, k, 0, 8 + i * 12, p.dim, "left", "middle"); viz.text(g, v, 58, 8 + i * 12, p.ink, "left", "middle"); });
+    return { c, frac, into };
+  }
+
+  const W50 = (() => { let n = 0; for (let i = 0; i < NB; i++) if (TMPL[i] >= .5 && Math.abs((i + .5) / NB - .25) < .05) n++; return n * P0 / NB * 1e6; })();
+  function drawProfile(cv, t) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, T = scanT(t), c = Math.floor(T / SUB);
+    const sig = SIGMA / Math.max(.2, scintSum(c) / c) / Math.sqrt(c), x = (ph) => ph * w;
+    const top = 10, bot = h - 30, Y = (v) => bot - v * (bot - top), rs = h - 21;
+    viz.line(g, 0, viz.snap(g, bot), w, viz.snap(g, bot), p.faint);
+    for (const ph of ON) viz.line(g, viz.snap(g, x(ph)), top - 4, viz.snap(g, x(ph)), bot, p.dim, true);
+    viz.text(g, "On", x((ON[0] + ON[1]) / 2), top - 5, p.ink, "center", "middle");
+    ctx.lineWidth = 1; ctx.strokeStyle = p.dim; ctx.setLineDash([2, 2]); ctx.beginPath();
+    for (let i = 0; i < NB; i++) ctx.lineTo(x((i + .5) / NB), Y(TMPL[i] * .985 + .015));
+    ctx.stroke(); ctx.setLineDash([]);
+    const prof = Array.from({ length: NB }, (_, i) => TMPL[i] + sig * gauss(c, i, 17));
+    ctx.strokeStyle = p.hi; ctx.beginPath(); prof.forEach((v, i) => ctx.lineTo(x((i + .5) / NB), Y(v))); ctx.stroke();
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.beginPath(); prof.forEach((v, i) => ctx.lineTo(x((i + .5) / NB), rs - (v - TMPL[i]) * 900)); ctx.stroke();
+    viz.text(g, "MP", x(ON[1]) + 4, Y(.55), p.ink, "left", "middle");
+    viz.text(g, "IP", x(.75) + 9, Y(.22), p.ink, "left", "middle");
+    viz.text(g, `σ off ${(sig * 1e3).toFixed(2)}e-3`, w, top - 5, p.dim, "right", "middle");
+    for (const ph of [0, .25, .5, .75, 1]) viz.text(g, ph ? ph.toFixed(2) : "0", x(ph), h - 5, p.dim, ph === 0 ? "left" : ph === 1 ? "right" : "center", "middle");
+  }
+
+  // the residual DM bends the main pulse across the band
+  const ZAP_SB = new Set([0, 13]);
+  const sbFreq = (k) => F_LO + (k + .5) * (F_HI - F_LO) / 16;
+  const sbDelay = (k) => KDM * DDM * (sbFreq(k) ** -2 - F_C ** -2) / P0; // in turns
+  function drawSubbands(cv, t) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, PANEL = panelOf(cv), ink = viz.rgb(p.ink), faint = viz.rgb(p.faint);
+    const T = scanT(t), c = Math.floor(T / SUB), WIN = [.2, .3], n = 160, x0 = 30, x1 = w - 4, bot = h - 18, step = (bot - 22) / 15, AMP = 22;
+    const xs = new Float32Array(n), ys = new Float32Array(n), peaks = [];
+    for (let k = 15; k >= 0; k--) {
+      const base = bot - k * step, sh = (15 - k) * 0.6, dl = sbDelay(k), gk = .25 + 1.25 * Math.pow(noise2(k / 1.7, T / 80, 7), 1.4);
+      for (let i = 0; i < n; i++) {
+        const ph = WIN[0] + (WIN[1] - WIN[0]) * i / (n - 1);
+        xs[i] = x0 + sh + (x1 - x0 - 10) * i / (n - 1);
+        ys[i] = ZAP_SB.has(k) ? base : base - AMP * (gk * tmplAt(ph - dl) / TMAX + .05 * gauss(c * 16 + k, i, 19));
+      }
+      ridge(g, xs, ys, base, PANEL, ZAP_SB.has(k) ? p.dim : mix(ink, faint, k / 15 * .5), 1, ZAP_SB.has(k) ? [2, 2] : null);
+      peaks.push([x0 + sh + (x1 - x0 - 10) * (.25 + dl - WIN[0]) / (WIN[1] - WIN[0]), base]);
+      if (k % 5 === 0) viz.text(g, Math.round(sbFreq(k) * 1e3), 0, base, p.dim, "left", "middle");
+    }
+    ctx.strokeStyle = p.ink; ctx.lineWidth = g.hair; ctx.setLineDash([1, 2]); ctx.beginPath(); peaks.forEach(([x, y]) => ctx.lineTo(x, y + 3)); ctx.stroke(); ctx.setLineDash([]);
+    for (const [ph, l] of [[.2, "-171"], [.25, "0"], [.3, "+171 µs"]]) viz.text(g, l, x0 + (x1 - x0 - 10) * (ph - WIN[0]) / (WIN[1] - WIN[0]), h - 5, p.dim, ph === .3 ? "right" : "center", "middle", false, false);
+  }
+  // ---------- single-pulse search ----------
+  // event times in page seconds; bright events in 1.7 s slots, sub-threshold noise in 0.55 s slots
+  const SLOT = 1.7, NSLOT = 0.55;
+  const sweepOf = (dm) => KDM * dm * (F_LO ** -2 - F_HI ** -2);
+  function brightEv(k) {
+    const r = hash(k, 0, 61), te = k * SLOT + hash(k, 1, 61) * 1.2, u = hash(k, 3, 61), wv = hash(k, 4, 61);
+    let e;
+    if (((k % 61) + 61) % 61 === 17) e = { kind: "cand", dm: 180 + 640 * hash(k, 2, 61), snr: 10.5 + 13 * u * u, wms: 1.2 + 2.6 * wv };
+    else if (r < .3) e = { kind: "rfi", dm: Math.abs(gauss(k, 5, 61)) * .6, snr: 7.5 + 22 * u * u, wms: .3 + 1.8 * wv };
+    else e = { kind: "psr", dm: DM_TIM + .22 * gauss(k, 6, 61), snr: 7.5 + 9 * u * u, wms: .07 + .06 * wv };
+    e.te = te; e.k = k; e.det = te + sweepOf(e.dm) + .35;
+    return e;
+  }
+  function noiseEv(k) { const u = hash(k, 1, 67); return { kind: "noise", te: k * NSLOT + hash(k, 0, 67) * NSLOT, dm: 1000 * u * u, snr: 6 + 1.5 * hash(k, 2, 67) ** 3, wms: .5, det: 0 }; }
+  function eventsIn(a, b) {
+    const out = [];
+    for (let k = Math.floor((a - 2) / SLOT); k <= Math.ceil(b / SLOT); k++) { const e = brightEv(k); if (e.te >= a - 2 && e.te <= b) out.push(e); }
+    for (let k = Math.floor(a / NSLOT); k <= Math.ceil(b / NSLOT); k++) { const e = noiseEv(k); e.det = e.te + .35; if (e.te >= a && e.te <= b) out.push(e); }
+    return out;
+  }
+  const NARROW = [[1.1764, .55], [1.2276, .3], [1.5754, .7], [1.6212, .4]]; // GHz, level: GNSS L5, L2, L1, Iridium
+  // raw dynamic spectrum, then dedispersed at the candidate's DM, each with its band-summed series above
+  function drawDS(cv, ev) {
+    const g = viz.setup(cv), { ctx, w, h, p, dpr } = g;
+    if (!ev) return;
+    const cols = Math.floor(w), rows = Math.floor(h), TS = 16, split = Math.round(w * .62), GAP = 8;
+    const V = new Float32Array(cols * rows).fill(-1), fr = (r) => F_HI - (r - TS + .5) / (rows - TS) * (F_HI - F_LO);
+    const sw = sweepOf(ev.dm), span = Math.max(.012, sw * 1.45 + ev.wms * 1e-3 * 12), tS = ev.te - .14 * span, dspan = Math.max(.006, ev.wms * 1e-3 * 14);
+    const panes = [[0, split, span, (f) => ev.te + KDM * ev.dm * (f ** -2 - F_HI ** -2) - tS], [split + GAP, cols, dspan, () => dspan / 2]];
+    const amp = ev.snr / 15, sc = ev.kind === "rfi" ? 0 : ev.k + 1, series = [];
+    for (const [c0, c1, sp, arrive] of panes) {
+      const DT = sp / (c1 - c0), wd = Math.max(ev.wms * 1e-3, DT * .7), sum = new Float32Array(c1 - c0);
+      for (let r = TS; r < rows; r++) {
+        const f = fr(r), ta = arrive(f), edge = clamp(Math.min(f - F_LO, F_HI - f) / .025), a = amp * (sc ? .3 + 1.2 * noise1((r - TS) / 7, sc) : 1);
+        let nb = 0; for (const [fc, lv] of NARROW) if (Math.abs(f - fc) < .0021) nb = lv;
+        for (let c = c0; c < c1; c++) {
+          const v = (.45 + .55 * edge) * (.13 + .11 * (hash(c, r, ev.k * 7 + 71) + hash(c, r, ev.k * 7 + 72) - 1)) + nb * (.5 + .5 * hash(c >> 2, r, ev.k))
+            + a * Math.exp(-.5 * (((c - c0 + .5) * DT - ta) / wd) ** 2);
+          V[r * cols + c] = v; sum[c - c0] += v;
+        }
+      }
+      series.push([c0, sum]);
+    }
+    const bg = viz.rgb(p.bg), ink = viz.rgb(p.ink), lut = [0, 1, 2, 3, 4, 5].map((k) => bg.map((v, i) => Math.round(v + (ink[i] - v) * k / 5)));
+    viz.raster(g, (d) => {
+      for (let Y = 0; Y < g.H; Y += g.cell) { const r = Math.min(rows - 1, (Y / dpr) | 0);
+        for (let X = 0; X < g.W; X += g.cell) { const v = V[r * cols + Math.min(cols - 1, (X / dpr) | 0)];
+          if (v >= 0) viz.put(d, g, X, Y, lut[Math.round(viz.quant(v, viz.bayer(g, X, Y), 6) * 5)], 255); } }
+    });
+    ctx.strokeStyle = p.hi; ctx.lineWidth = 1;
+    for (const [c0, sum] of series) {
+      let lo = Infinity, hi = -Infinity; for (const v of sum) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+      ctx.beginPath(); sum.forEach((v, i) => ctx.lineTo(c0 + i + .5, TS - 2 - (v - lo) / (hi - lo || 1) * (TS - 4))); ctx.stroke();
+    }
+    for (const [f, l] of [[1.6, "1600"], [1.4, "1400"], [1.2, "1200"]]) viz.text(g, l, 2, TS + (F_HI - f) / (F_HI - F_LO) * (rows - TS), p.ink, "left", "middle", true);
+    viz.text(g, `${(span * 1e3).toFixed(0)} ms`, split - 2, h - 7, p.ink, "right", "middle", true);
+    viz.text(g, `DM ${ev.dm.toFixed(2)}`, w - 2, TS + 7, p.ink, "right", "middle", true);
+    viz.text(g, `${(dspan * 1e3).toFixed(1)} ms`, w - 2, h - 7, p.ink, "right", "middle", true);
+  }
+  const dmY = (dm, top, bot) => bot - Math.sqrt(clamp(dm / 1000)) * (bot - top);
+  const isAst = (e) => e.kind === "cand" || e.kind === "psr";
+  function drawDMT(cv, t, evs, accentK) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, x0 = 28, top = 8, bot = h - 26, X = (te) => x0 + (te - (t - 60)) / 60 * (w - x0);
+    for (const dm of [0, 100, 200, 500, 1000]) { const y = viz.snap(g, dmY(dm, top, bot)); viz.line(g, x0, y, w, y, p.line); viz.text(g, dm, x0 - 4, y, p.dim, "right", "middle"); }
+    { const y = viz.snap(g, dmY(DM_TIM, top, bot)); viz.line(g, x0, y, w, y, p.dim, true); viz.text(g, "PSR 37.21", x0 + 2, y - 7, p.ink, "left", "middle", true); }
+    for (let s = 0; s <= 60; s += 15) { const x = viz.snap(g, X(t - s)); viz.line(g, x, h - 14, x, h - 11, p.dim); viz.text(g, s ? `-${s}` : "0 s", x, h - 4, p.dim, s === 60 ? "left" : s ? "center" : "right", "middle"); }
+    ctx.lineWidth = 1; ctx.save(); ctx.beginPath(); ctx.rect(x0, 0, w - x0, bot + 6); ctx.clip();
+    const order = { noise: 0, rfi: 1, psr: 2, cand: 3 };
+    for (const e of evs.slice().sort((a, b) => order[a.kind] - order[b.kind])) {
+      const x = X(e.te), y = dmY(e.dm, top, bot), r = Math.min(e.kind === "rfi" ? 6 : 9, Math.sqrt(Math.max(.4, e.snr - 5.6)) * 2), on = e.k === accentK && isAst(e);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, TAU);
+      if (e.kind === "noise") { ctx.strokeStyle = e.snr < 7 ? p.faint : p.dim; ctx.lineWidth = g.hair; ctx.stroke(); ctx.lineWidth = 1; }
+      else if (e.kind === "cand") { ctx.fillStyle = on ? p.accent : p.ink; ctx.fill(); }
+      else if (on) { ctx.fillStyle = p.accent; ctx.fill(); }
+      else { ctx.strokeStyle = e.kind === "psr" ? p.hi : p.dim; ctx.stroke(); }
+      if (e.kind === "cand") viz.text(g, `${e.dm.toFixed(0)}`, x + r + 3, y, on ? p.accent : p.ink, "left", "middle", true);
+    }
+    ctx.restore();
+  }
+  // ---------- RFI ----------
+  const MASKS = [[1.1640, 1.1890, "L5"], [1.2150, 1.2560, "L2 G2"], [1.5250, 1.5590, "Inm"], [1.5630, 1.5880, "L1"], [1.5980, 1.6090, "G1"], [1.6160, 1.6265, "Iri"]];
+  const RADAR = [1.250, 1.340], RAD_ROT = 12, RAD_ON = 1.4;
+  const radarOn = (T) => ((T % RAD_ROT) + RAD_ROT) % RAD_ROT < RAD_ON;
+  const radarIn = (a, b) => { for (let k = Math.floor(a / RAD_ROT); k * RAD_ROT <= b; k++) if (k * RAD_ROT + RAD_ON > a) return true; return false; };
+  const masked = (f) => MASKS.some(([a, b]) => f >= a && f < b);
+  const MASK_FRAC = MASKS.reduce((s, [a, b]) => s + b - a, 0) / (F_HI - F_LO);
+  function bandpassDb(f, q, radar) {
+    const x = (f - F_LO) / (F_HI - F_LO), roll = Math.min(x, 1 - x);
+    let v = -11 * Math.exp(-roll / .035) + .6 * Math.sin(x * 23 + .4) + .3 * Math.sin(x * 61) - 1.5 * x;
+    v += .5 * Math.exp(-(((f - 1.42041) / .0006) ** 2));
+    for (const [fc, lv] of NARROW) v += 16 * lv * Math.exp(-(((f - fc) / .0012) ** 2));
+    if (f > 1.525 && f < 1.559) v += 3 + 1.2 * noise1(f * 900, 3);
+    if (f > 1.5985 && f < 1.6085) v += 7 * Math.exp(-(((f - 1.6025) / .002) ** 2));
+    if (radar && f > RADAR[0] && f < RADAR[1]) v += 6 + 5 * noise1(f * 700, q);
+    return v + .25 * (hash(Math.round(f * 2048), q, 81) - .5);
+  }
+  function hatch(g, xa, xb, top, bot, color) {
+    const { ctx } = g;
+    ctx.save(); ctx.beginPath(); ctx.rect(xa, top, xb - xa, bot - top); ctx.clip();
+    ctx.strokeStyle = color; ctx.lineWidth = g.hair; ctx.beginPath();
+    for (let x = xa - (bot - top); x < xb; x += 3) { ctx.moveTo(x, bot); ctx.lineTo(x + (bot - top), top); }
+    ctx.stroke(); ctx.restore();
+  }
+  function drawBandpass(cv, T, q) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, top = 11, bot = h - 12, X = (f) => (f - F_LO) / (F_HI - F_LO) * w, Y = (db) => bot - (db + 12) / 32 * (bot - top);
+    const on = radarOn(T);
+    for (const [a, b, l] of MASKS) { hatch(g, X(a), X(b), top, bot, p.faint); if (X(b) - X(a) > 12) viz.text(g, l, (X(a) + X(b)) / 2, top - 6, p.dim, "center", "middle"); }
+    hatch(g, X(RADAR[0]), X(RADAR[1]), top, bot, on ? p.dim : p.line);
+    viz.text(g, "Radar", (X(RADAR[0]) + X(RADAR[1])) / 2, top - 6, on ? p.accent : p.dim, "center", "middle");
+    for (const db of [-10, 0, 10]) { const y = viz.snap(g, Y(db)); viz.line(g, 0, y, w, y, p.line); }
+    ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.beginPath();
+    for (let i = 0; i < 1024; i++) { const f = F_LO + (i + .5) / 1024 * (F_HI - F_LO); ctx.lineTo(X(f), Math.max(top - 2, Y(bandpassDb(f, q, on)))); }
+    ctx.stroke();
+    viz.text(g, "HI", X(1.42041), Y(1.6) - 5, p.ink, "center", "middle", true);
+    for (const f of [1.2, 1.3, 1.4, 1.5, 1.6]) { const x = viz.snap(g, X(f)); viz.line(g, x, bot, x, bot + 3, p.dim); viz.text(g, Math.round(f * 1e3), x, h - 4, p.dim, "center", "middle"); }
+    viz.text(g, "+10", 0, Y(10) - 5, p.dim, "left", "middle", true);
+  }
+  function occRow(n, partial) { // fraction of each 3.9 MHz cell flagged in one sub-int
+    const s = subint(n), a = n * SUB, b = a + (partial ?? SUB), rad = radarIn(a, b);
+    return Array.from({ length: 128 }, (_, j) => {
+      const f = F_LO + (j + .5) / 128 * (F_HI - F_LO);
+      if (s.zap && partial == null) return 1;
+      let v = .03 * hash(n, j, 83);
+      if (masked(f)) v = .28 + .3 * hash(n, j, 84);
+      if (f > 1.6160 && f < 1.6265) v = .1 + .8 * hash(n, j >> 1, 85) ** 2;
+      if (rad && f > RADAR[0] && f < RADAR[1]) v = .55 + .4 * hash(n, j, 86);
+      if (s.rfi === "spike" && partial == null) v = Math.max(v, .4);
+      return v;
+    });
+  }
+  function drawOcc(cv, T) {
+    const c = Math.floor(T / SUB), rows = [occRow(c, T - c * SUB)];
+    for (let m = 1; m < NSTACK; m++) rows.push(c - m >= 0 ? occRow(c - m) : new Array(128).fill(0));
+    const acc = [];
+    if (radarOn(T)) for (let j = 0; j < 128; j++) { const f = F_LO + (j + .5) / 128 * (F_HI - F_LO); if (f > RADAR[0] && f < RADAR[1]) acc.push([0, j]); }
+    viz.heatmap(cv, rows, { gap: 0, accent: acc });
+    const ctx = cv.getContext("2d"), p = viz.palette(cv), dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    const g = { ctx, dpr, w, h, p, hair: 1 / dpr };
+    ctx.font = `9px ${p.mono}`;
+    viz.text(g, `${pad(c * SUB / 60)}:${pad(c * SUB % 60)}`, 3, 8, p.ink, "left", "middle", true);
+    viz.text(g, `${pad((c - 63) * SUB / 60)}:${pad((c - 63) * SUB % 60)}`, 3, h - 7, p.ink, "left", "middle", true);
+  }
+
+  // ---------- timing ----------
+  const MJD_A = 58500, MJD_B = 61391.6;
+  const EPOCHS = Array.from({ length: 137 }, (_, k) => {
+    const mjd = 58512 + k * 21 + 6 * (hash(k, 0, 91) - .5), err = .22 + .55 * hash(k, 1, 91) ** 2;
+    const pre = 19 * Math.sin(TAU * (mjd - 58600) / 365.25 + .8) + 24 * ((mjd - 59950) / 1450) ** 2 - 11 + .8 * gauss(k, 2, 91);
+    const post = err * gauss(k, 3, 91) + .18 * (noise1(mjd / 240, 9) - .5);
+    return { mjd, err, pre, post };
+  });
+  function tonight(T, c) { const f = clamp(T / (N_SCAN * SUB), .02, 1), err = .2 / Math.sqrt(f); return { mjd: 61391.55, err, post: err * .6 * gauss(c, 0, 93) + .05, pre: 19 * Math.sin(TAU * (61391.55 - 58600) / 365.25 + .8) + 24 * ((61391.55 - 59950) / 1450) ** 2 - 11 }; }
+  const YEARS = [[58484, "2019"], [58849, "2020"], [59215, "2021"], [59580, "2022"], [59945, "2023"], [60310, "2024"], [60676, "2025"], [61041, "2026"]];
+  function drawResiduals(cv, tn) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, x0 = 24, X = (m) => x0 + (m - MJD_A) / (MJD_B - MJD_A) * (w - x0 - 4);
+    const strips = [[2, 40, 40, "Pre"], [48, h - 16, 3, "Post"]];
+    for (const [a, b, lim, name] of strips) {
+      const mid = viz.snap(g, (a + b) / 2);
+      viz.line(g, x0, mid, w, mid, p.faint); viz.line(g, x0, viz.snap(g, a), w, viz.snap(g, a), p.line); viz.line(g, x0, viz.snap(g, b), w, viz.snap(g, b), p.line);
+      viz.text(g, `+${lim}`, x0 - 3, a + 4, p.dim, "right", "middle"); viz.text(g, `-${lim}`, x0 - 3, b - 4, p.dim, "right", "middle");
+      viz.text(g, name, x0 + 3, a + 6, p.ink, "left", "middle", true);
+    }
+    const yPre = (v) => 21 - clamp(v / 40, -1, 1) * 19, [pa, pb] = [48, h - 16], yPost = (v) => (pa + pb) / 2 - clamp(v / 3, -1.05, 1.05) * (pb - pa) / 2;
+    ctx.fillStyle = p.dim;
+    for (const e of EPOCHS) ctx.fillRect(Math.round(X(e.mjd)) - 1, Math.round(yPre(e.pre)) - 1, 2, 2);
+    ctx.strokeStyle = p.dim; ctx.lineWidth = g.hair; ctx.beginPath();
+    for (const e of EPOCHS) { const x = viz.snap(g, X(e.mjd)); ctx.moveTo(x, yPost(e.post - e.err)); ctx.lineTo(x, yPost(e.post + e.err)); }
+    ctx.stroke();
+    ctx.fillStyle = p.hi;
+    for (const e of EPOCHS) ctx.fillRect(Math.round(X(e.mjd)) - 1, Math.round(yPost(e.post)) - 1, 2, 2);
+    const x = viz.snap(g, X(tn.mjd));
+    viz.line(g, x, yPost(tn.post - tn.err), x, yPost(tn.post + tn.err), p.accent);
+    ctx.fillStyle = p.accent; ctx.fillRect(Math.round(x) - 2, Math.round(yPost(tn.post)) - 2, 4, 4); ctx.fillRect(Math.round(x) - 1, Math.round(yPre(tn.pre)) - 1, 3, 3);
+    for (const [m, l] of YEARS) { const xx = viz.snap(g, X(m)); viz.line(g, xx, h - 16, xx, h - 13, p.dim); viz.text(g, l, xx + 2, h - 5, p.dim, "left", "middle"); }
+  }
+  // ---------- drive ----------
+  const NEXT = { ra: 21.75, dec: 21.93, name: "J2145" };
+  const sep = (a, b) => { const d1 = a.dec * D2R, d2 = b.dec * D2R, dr = (a.ra - b.ra) * 15 * D2R; return Math.acos(Math.sin(d1) * Math.sin(d2) + Math.cos(d1) * Math.cos(d2) * Math.cos(dr)) * R2D; };
+  const windAt = (t) => 6.1 + 1.6 * (noise1(t * .45, 2) - .5) * 2 + .5 * Math.sin(t * 1.7);
+  function drawSky(cv, lst, t) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 11;
+    const P = (az, el) => { const r = (90 - el) / 90 * R, a = az * D2R; return [cx + r * Math.sin(a), cy - r * Math.cos(a)]; };
+    ctx.lineWidth = g.hair;
+    ctx.strokeStyle = p.dim; ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = p.faint; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.arc(cx, cy, R * 2 / 3, 0, TAU); ctx.moveTo(cx + R / 3, cy); ctx.arc(cx, cy, R / 3, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    viz.line(g, cx - R, viz.snap(g, cy), cx + R, viz.snap(g, cy), p.line); viz.line(g, viz.snap(g, cx), cy - R, viz.snap(g, cx), cy + R, p.line);
+    [["N", 0], ["E", 90], ["S", 180], ["W", 270]].forEach(([l, a]) => viz.text(g, l, cx + (R + 6) * Math.sin(a * D2R), cy - (R + 6) * Math.cos(a * D2R), p.ink, "center", "middle"));
+    viz.text(g, "30", cx + 2, cy - R * 2 / 3 - 4, p.dim, "left", "middle"); viz.text(g, "60", cx + 2, cy - R / 3 - 4, p.dim, "left", "middle");
+    const s0 = (LST0 - SUB_OFF * SID), s1 = s0 + N_SCAN * SUB * SID;
+    for (const solid of [false, true]) {
+      ctx.strokeStyle = solid ? p.ink : p.dim; ctx.lineWidth = solid ? 1 : g.hair; ctx.setLineDash(solid ? [] : [2, 2]); ctx.beginPath();
+      let pen = false;
+      for (let s = lst - 12 * 3600; s <= lst + 12 * 3600; s += 300) {
+        const a = altaz(SRC.ra, SRC.dec, s), inScan = s >= s0 && s <= s1;
+        if (a.el < 0 || inScan !== solid) { pen = false; continue; }
+        const [x, y] = P(a.az, a.el); ctx[pen ? "lineTo" : "moveTo"](x, y); pen = true;
+      }
+      ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.fillStyle = p.dim;
+    for (let hh = Math.ceil(lst / 3600) - 12; hh <= lst / 3600 + 12; hh++) { const a = altaz(SRC.ra, SRC.dec, hh * 3600); if (a.el > 0) { const [x, y] = P(a.az, a.el); ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); } }
+    const sun = altaz(SUN.ra, SUN.dec, lst);
+    if (sun.el > -5) { const [x, y] = P(sun.az, Math.max(0, sun.el)); ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 3, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = p.faint; ctx.setLineDash([2, 2]); ctx.beginPath(); ctx.arc(x, y, 15 / 90 * R, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      viz.text(g, "Sun", x + 6, y + 7, p.dim, "left", "middle"); }
+    const nx = altaz(NEXT.ra, NEXT.dec, lst);
+    if (nx.el > 0) { const [x, y] = P(nx.az, nx.el); ctx.strokeStyle = p.ink; ctx.lineWidth = 1; ctx.strokeRect(Math.round(x) - 2.5, Math.round(y) - 2.5, 5, 5); viz.text(g, NEXT.name, x + 5, y - 8, p.dim, "left", "middle"); }
+    const wd = 245 + 8 * Math.sin(t * .3), wa = wd * D2R, wx = cx + (R + 1) * Math.sin(wa), wy = cy - (R + 1) * Math.cos(wa);
+    ctx.fillStyle = p.ink; ctx.beginPath(); ctx.moveTo(wx - 6 * Math.sin(wa), wy + 6 * Math.cos(wa));
+    ctx.lineTo(wx + 3 * Math.cos(wa), wy + 3 * Math.sin(wa)); ctx.lineTo(wx - 3 * Math.cos(wa), wy - 3 * Math.sin(wa)); ctx.fill();
+    const a = altaz(SRC.ra, SRC.dec, lst), [x, y] = P(a.az, a.el);
+    ctx.strokeStyle = p.hi; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 4, 0, TAU); ctx.stroke();
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) viz.line(g, x + dx * 6, y + dy * 6, x + dx * 10, y + dy * 10, p.hi);
+    viz.text(g, "J2035", x - 8, y + 11, p.hi, "right", "middle", true);
+  }
+
+  // ---------- schedule ----------
+  const SCAN_LST0 = (LST0 - SUB_OFF * SID) / 3600, SCAN_LST1 = SCAN_LST0 + N_SCAN * SUB * SID / 3600;
+  const BLOCKS = [
+    [16.0, 17.25, "J1658+3631", "TIM", 16.97, 36.5], [17.25, 17.55, "CAL P1", "CAL"], [17.55, SCAN_LST0 - .02, "J1838+1650", "TIM", 18.64, 16.8],
+    [SCAN_LST0, SCAN_LST1, "J2035+1350", "TIM", SRC.ra, SRC.dec], [SCAN_LST1, 21.05, "Field F7", "SPS", 21.0, 30.2],
+    [21.05, 22.5, "J2145+2156", "TIM", 21.75, 21.93], [22.5, 22.8, "Pointing", "MNT"], [22.8, 24.6, "J2309+2754", "TIM", 23.15, 27.9],
+    [24.6, 26.2, "J0034+1012", "TIM", .57, 10.2], [26.2, 28.0, "Drift D3", "SVY", 2.1, 41.0],
+  ];
+  const CUR = 3;
+  function drawTimeline(cv, lstS) {
+    const g = viz.setup(cv), { ctx, w, h, p } = g, A = 16, B = 28, X = (hh) => (hh - A) / (B - A) * w, lh = lstS / 3600;
+    const onAcc = getComputedStyle(cv).getPropertyValue("--on-accent").trim(), bt = h - 32, bb = h - 17, ct = 6, cb = bt - 5, Y = (el) => cb - el / 70 * (cb - ct);
+    const ink = viz.rgb(p.ink);
+    viz.raster(g, (d) => {
+      for (let Xp = 0; Xp < g.W; Xp += g.cell) {
+        const hh = A + (Xp / g.dpr) / w * (B - A), k = BLOCKS.findIndex(([a, b]) => hh >= a && hh < b), blk = BLOCKS[k];
+        if (!blk || blk[4] == null) continue;
+        const el = altaz(blk[4], blk[5], hh * 3600).el, dens = k === CUR ? .22 : blk[1] <= lh ? .035 : .07;
+        for (let Yp = Math.ceil(Y(Math.max(0, el)) * g.dpr); Yp < cb * g.dpr; Yp += g.cell) if (dens > viz.bayer(g, Xp, Yp)) viz.put(d, g, Xp, Yp, ink, 255);
+      }
+    });
+    for (const el of [30, 60]) { const y = viz.snap(g, Y(el)); viz.line(g, 0, y, w, y, p.line); viz.text(g, el, 0, y - 5, p.dim, "left", "middle", true); }
+    viz.line(g, 0, viz.snap(g, Y(10)), w, viz.snap(g, Y(10)), p.faint, true);
+    BLOCKS.forEach(([a, b, name, mode, ra, dec], k) => {
+      const x0 = X(a), x1 = X(b), on = k === CUR, past = b <= lh;
+      if (ra != null) {
+        ctx.strokeStyle = on ? p.hi : past ? p.faint : p.dim; ctx.lineWidth = 1; ctx.beginPath();
+        for (let hh = a; hh <= b + 1e-6; hh += (b - a) / 24) { const e = altaz(ra, dec, hh * 3600).el; ctx.lineTo(X(hh), Y(Math.max(0, e))); }
+        ctx.stroke();
+      }
+      if (on) { ctx.fillStyle = p.accent; ctx.fillRect(Math.round(x0) + 1, bt, Math.round(x1 - x0) - 1, bb - bt); }
+      else { ctx.strokeStyle = past ? p.faint : p.line; ctx.lineWidth = 1; ctx.strokeRect(Math.round(x0) + 1.5, bt + .5, Math.round(x1 - x0) - 2, bb - bt - 1);
+        if (past) { ctx.fillStyle = p.raise; ctx.fillRect(Math.round(x0) + 2, bt + 1, Math.round(x1 - x0) - 3, bb - bt - 2); } }
+      const label = x1 - x0 > ctx.measureText(name.toUpperCase()).width + 6 ? name : x1 - x0 > 26 ? mode : "";
+      if (label) viz.text(g, label, x0 + 4, (bt + bb) / 2 + .5, on ? onAcc : past ? p.dim : p.ink, "left", "middle");
+    });
+    for (let hh = A; hh <= B; hh++) { const x = viz.snap(g, X(hh)); viz.line(g, x, bb + 1, x, bb + (hh % 2 ? 3 : 5), p.dim);
+      if (hh % 2 === 0 && hh > A && hh < B) viz.text(g, pad(hh % 24), x, h - 4, p.dim, "center", "middle"); }
+    viz.playhead(g, X(lh), false);
+    viz.text(g, `LST ${hms(lstS)}`, X(lh) + 5, 6, p.hi, "left", "middle", true);
+  }
+  // ---------- readouts ----------
+  const PARS = [["HA", "h-ha"], ["PA", "h-pa"], ["Az", "h-azr"], ["El", "h-elr"], ["Airm", "h-am"], ["Sun", "h-sun"]];
+  $("d-par").innerHTML = PARS.map(([k, id]) => `<div class="iu-param" id="${id}"><span class="k">${k}</span><span class="v"></span><span class="iu-track"></span></div>`).join("");
+  const RX = ["Tsys XX", "Tsys YY", "LNA 1st", "Wind"];
+  $("d-rx").innerHTML = RX.map((k, i) => `<span>${k}</span><span class="v" data-i="${i}"></span><span class="iu-meter" data-i="${i}"></span>`).join("");
+  const rxEls = [...$("d-rx").querySelectorAll(".v")].map((v, i) => [v, $("d-rx").querySelectorAll(".iu-meter")[i]]);
+  const param = (id, v, text, unit) => { const el = $(id); el.style.setProperty("--v", clamp(v)); el.querySelector(".v").innerHTML = `${text}<small>${unit}</small>`; };
+  const ZAP_CUM = [0];
+  const zapsBefore = (n) => { while (ZAP_CUM.length <= n) { const k = ZAP_CUM.length - 1; ZAP_CUM.push(ZAP_CUM[k] + (hash(k, 0, 41) < .03 ? 1 : 0)); } return ZAP_CUM[n]; };
+  const pTopo = (t, haH) => { const mjd = MJD0 + t / 86400, vb = TAU * A1 / (PB * 86400) * Math.cos(TAU * (mjd - TASC) / PB);
+    return P0 * (1 + vb - 1.31e-5 + 9.7e-7 * Math.sin(haH * 15 * D2R)); };
+  const utcOf = (te) => hms(UTC0 + te);
+  const CLASS = { rfi: "RFI", psr: "GP", cand: "Cand" };
+  let dsK = null;
+  $("h-w50").innerHTML = `W50 ${W50.toFixed(0)} <span class="lc">µs</span> · ${(W50 / (P0 * 1e6) * 100).toFixed(1)}%`;
+  $("h-ddm").textContent = `ΔDM +${DDM.toFixed(4)}`;
+  const DMX_BASE = [3.1, 2.4, 1.2, 5.6];
+
+  iuLoop((frame, t) => {
+    const T = scanT(t), lst = lstAt(t);
+
+    // fold
+    const { c, frac, into } = drawStack($("h-stack"), t);
+    drawProfile($("h-prof"), t);
+    drawSubbands($("h-sub"), t);
+    const g = scint(c), snr = SN1 * (scintSum(c) + frac * g) / Math.sqrt(c + frac);
+    const pos = altaz(SRC.ra, SRC.dec, lst), pt = pTopo(t, pos.ha) * 1e3, ps = pt.toFixed(8);
+    $("h-p").innerHTML = `${ps.slice(0, 6)}<span class="lo">${ps.slice(6)}</span><span class="unit">ms</span>`;
+    $("h-snr").innerHTML = num(snr, 0);
+    $("h-n").innerHTML = `${c}<span class="lo">/${N_SCAN}</span>`;
+    $("h-intn").textContent = `${pad(c, 4)} · ${into.toFixed(1)}/4.0 s · S/N ${(g * SN1 * Math.sqrt(frac)).toFixed(1).padStart(4, "0")}`;
+
+    // single pulse
+    const win = eventsIn(t - 62, t).filter((e) => e.det <= t), shown = win.filter((e) => e.kind !== "noise" && e.snr >= 8);
+    const ast = shown.filter(isAst), accK = ast.length ? ast[ast.length - 1].k : null, latest = ast[ast.length - 1];
+    if (latest && latest.k !== dsK) { drawDS($("s-ds"), latest); dsK = latest.k;
+      $("s-dsm").textContent = `${CLASS[latest.kind]} · ${utcOf(latest.te)} · S/N ${latest.snr.toFixed(1)}`; }
+    drawDMT($("s-dmt"), t, win, accK);
+    if (iuEvery(.25)) {
+      const tq = Math.floor(t / .25) * .25, all = eventsIn(tq - 600, tq).filter((e) => e.det <= tq);
+      const cs = all.filter((e) => e.kind === "cand"), best = cs.reduce((m, e) => (!m || e.snr > m.snr ? e : m), null);
+      $("s-n").textContent = all.filter((e) => e.snr >= 7).length;
+      $("s-gp").textContent = all.filter((e) => e.kind === "psr" && e.snr >= 8).length;
+      if (best) { $("s-best").innerHTML = num(best.snr, 1); $("s-bestl").textContent = `Cand DM ${best.dm.toFixed(0)}`; }
+      const rows = all.filter((e) => e.kind !== "noise" && e.snr >= 8).slice(-3).reverse();
+      $("s-tab").innerHTML = "<tr><th>UTC</th><th class='n'>DM</th><th class='n'>S/N</th><th class='n'>W ms</th><th class='n'>Sweep ms</th><th>Class</th></tr>" + rows.map((e) =>
+        `<tr class="${e.k === accK && isAst(e) ? "is-on" : e.kind === "rfi" ? "is-dim" : ""}"><td>${utcOf(e.te)}</td><td class="n">${e.dm.toFixed(2)}</td><td class="n">${e.snr.toFixed(1)}</td><td class="n">${e.wms.toFixed(2)}</td><td class="n">${(sweepOf(e.dm) * 1e3).toFixed(1)}</td><td>${CLASS[e.kind]}</td></tr>`).join("");
+    }
+    $("s-ddn").textContent = `${(0.37 + 0.02 * Math.sin(t * .9)).toFixed(2)}× RT · GPU 0`;
+    // RFI
+    drawBandpass($("r-bp"), T, Math.floor(t * 4));
+    drawOcc($("r-occ"), T);
+    const rad = radarOn(T), z = zapsBefore(c);
+    $("r-flag").innerHTML = num(MASK_FRAC * 100 + (rad ? 18 : 0) + .4 * Math.sin(t * .7), 1, "%");
+    $("r-zap").innerHTML = `${z}<span class="lo">/${c}</span>`;
+    $("r-now").textContent = rad ? "Radar" : "Quiet";
+    $("r-now").classList.toggle("iu-accent", rad);
+    if (iuEvery(.25)) {
+      const tq = Math.floor(t / .25) * .25, Tq = scanT(tq), rq = radarOn(Tq), next = RAD_ROT - (Tq % RAD_ROT);
+      $("r-tab").innerHTML = "<tr><th>Source</th><th class='n'>MHz</th><th class='n'>Occ</th><th>Mask</th><th class='n'>State</th></tr>" + [
+        [rq ? "is-focus" : "", "ATC radar", "1250-1340", "11.7%", "Dynamic", rq ? "Burst" : `In ${next.toFixed(1)} s`],
+        ["", "GNSS L1", "1575.42", "98.4%", "Static", "On"],
+        ["", "Inmarsat", "1525-1559", `${(61 + 4 * Math.sin(tq * .2)).toFixed(1)}%`, "Static", "On"],
+        ["", "Iridium", "1616-1626", `${(23 + 9 * noise1(tq * .8, 4)).toFixed(1)}%`, "Static", "TDMA"],
+      ].map(([cl, ...v]) => `<tr class="${cl}"><td>${v[0]}</td><td class="n">${v[1]}</td><td class="n">${v[2]}</td><td>${v[3]}</td><td class="n">${v[4]}</td></tr>`).join("");
+    }
+    $("r-skn").textContent = pad(Math.floor(T / RAD_ROT) % 1000, 3);
+
+    // timing
+    const tn = tonight(T, c);
+    drawResiduals($("t-res"), tn);
+    let sw = 0, swr = 0, chi = 0;
+    for (const e of [...EPOCHS, tn]) { const wgt = 1 / e.err ** 2; sw += wgt; swr += wgt * e.post ** 2; chi += (e.post / e.err) ** 2; }
+    $("t-rms").innerHTML = num(Math.sqrt(swr / sw), 3) + `<span class="unit lc">µs</span>`;
+    $("t-chi").innerHTML = num(chi / (EPOCHS.length + 1 - 14), 3);
+    $("t-n").innerHTML = `1096<span class="lo">+${Math.floor(frac * 8)}</span>`;
+    const iter = Math.floor(t / 1.4) % 6;
+    if (iuEvery(.25)) {
+      const fs = clamp(T / (N_SCAN * SUB), .02, 1), dmx = DDM + .0021 * gauss(c, 1, 95) / Math.sqrt(fs * 10), it = Math.floor(Math.floor(t / .25) * .25 / 1.4) % 6;
+      const d = (k) => (DMX_BASE[k] * Math.pow(.22, it)).toFixed(2);
+      $("t-tab").innerHTML = "<tr><th>Param</th><th class='n'>Value</th><th class='n'>Err</th><th class='n'>Shift/err</th></tr>" + [
+        ["F0 Hz", F0.toFixed(11), "3e-12", d(0)], ["DM", DM_TIM.toFixed(4), "4e-4", d(1)],
+        ["DMX 351", `+${dmx.toFixed(4)}`, `${(.0021 / Math.sqrt(fs * 10)).toFixed(4)}`, "live"], ["PB d", PB.toFixed(6), "1e-6", d(2)], ["A1 lt-s", A1.toFixed(6), "2e-6", d(3)],
+      ].map(([k, v, s, dd]) => `<tr class="${dd === "live" ? "is-on" : ""}"><td>${k}</td><td class="n">${v}</td><td class="n">${s}</td><td class="n">${dd}</td></tr>`).join("");
+    }
+    $("t-fitn").textContent = `${iter + 1}/6`;
+
+    // drive
+    drawSky($("d-sky"), lst, t);
+    const a1 = altaz(SRC.ra, SRC.dec, lst + 60 * SID);
+    let daz = a1.az - pos.az; daz -= 360 * Math.round(daz / 360);
+    const wind = windAt(t), err = 1.1 + .25 * wind * noise1(t * .9, 6) + .15 * Math.sin(t * 3.1);
+    $("d-az").innerHTML = num(pos.az, 2, "deg"); $("d-el").innerHTML = num(pos.el, 2, "deg");
+    $("d-err").innerHTML = num(err, 2, "arcsec"); $("d-wind").innerHTML = num(wind, 1, "m/s");
+    const ha = pos.ha, haS = Math.abs(ha) * 3600;
+    param("h-ha", .5 + ha / 12, `${ha < 0 ? "-" : "+"}${Math.floor(haS / 3600)}:${pad(haS / 60 % 60)}:${pad(haS % 60)}`, "h");
+    const pa = parAngle(ha, SRC.dec); param("h-pa", .5 + pa / 180, `${pa >= 0 ? "+" : ""}${pa.toFixed(2)}`, "°");
+    param("h-azr", .5 + daz / 2, `${daz >= 0 ? "+" : ""}${daz.toFixed(3)}`, "′/s");
+    const del = a1.el - pos.el; param("h-elr", .5 + del / 1, `${del >= 0 ? "+" : ""}${del.toFixed(3)}`, "′/s");
+    const am = 1 / Math.sin(pos.el * D2R); param("h-am", (am - 1) / 2, am.toFixed(3), "");
+    const ss = sep(SRC, SUN); param("h-sun", ss / 90, ss.toFixed(1), "°");
+    const tsys = 17.6 + 3.1 / Math.sin(pos.el * D2R) + .15 * Math.sin(t * .6);
+    [[tsys, 15, 35, "K", 1], [tsys + .7 + .1 * Math.sin(t * .8 + 1), 15, 35, "K", 1], [16.82 + .02 * Math.sin(t * .3), 0, 40, "K", 2], [wind, 0, 15, "m/s", 1]].forEach(([v, lo, hi, u, dp], i) => {
+      rxEls[i][0].textContent = `${v.toFixed(dp)} ${u}`; rxEls[i][1].style.setProperty("--v", clamp((v - lo) / (hi - lo))); });
+    $("d-utc").textContent = hms(UTC0 + t);
+    $("d-mjd").textContent = (MJD0 + t / 86400).toFixed(4);
+
+    // schedule
+    drawTimeline($("c-tl"), lst);
+    if (iuEvery(.25)) {
+      const lq = lstAt(Math.floor(t / .25) * .25) / 3600, done = clamp((lq - SCAN_LST0) / (SCAN_LST1 - SCAN_LST0));
+      $("c-log").innerHTML = BLOCKS.slice(CUR, CUR + 4).map(([a, b, name, mode], j) => {
+        const cl = j === 0 ? "is-on" : j === 1 ? "is-next" : "", dur = Math.round((b - a) * 60);
+        const st = j === 0 ? `Obs ${Math.round(done * 100)}%` : j === 1 ? `In ${Math.floor((a - lq) * 60)} min` : "Queued";
+        return `<span>${hm(a * 3600)}</span><span class="${cl}">${name} · ${mode} · ${dur} min</span><span class="${cl}">${st}</span>`; }).join("");
+      $("c-sesn").textContent = `${pad(CUR + 1)}/${BLOCKS.length}`;
+      $("c-end").textContent = `${hm(SCAN_LST1 * 3600)} LST`;
+    }
+  });
+</script>
+</body>
+</html>
