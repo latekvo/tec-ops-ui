@@ -11,7 +11,7 @@ Every pane is a working instrument: a titled panel packed with live readouts, gr
 
 ## Files
 - `instrument.css` - tokens and components, all classes `iu-*`. Put `class="iu"` on the root.
-- `viz.js` - ES module of canvas primitives drawn in the palette tokens: `linePlot`, `heatmap`, `halftone`, `bars`, plus `palette(el)` and `seeded(seed)` (stable fake data). Each takes the canvas first, is pure, and is cheap enough to re-call every frame; each function's first lines list its options. A new chart starts from the exported `setup()` and dither/line/text/playhead blocks, as the demo's seismogram, traffic scope and sky plot do.
+- `viz.js` - ES module of canvas primitives drawn in the palette tokens: `linePlot`, `heatmap`, `halftone`, `bars`, `globe`, `shadedBody`, `quiver` (vector field), plus `palette(el)` and `seeded(seed)` (stable fake data). Each takes the canvas first, is pure, and is cheap enough to re-call every frame; each function's first lines list its options. A new chart starts from the exported `setup()` and dither/line/text/playhead blocks, as the demo's seismogram, traffic scope and sky plot do.
 - `demo.html` - every component in use; copy markup from it. Modules don't load over `file://`, so serve it (`python3 -m http.server -d <skill dir>`). Press `t` to cycle themes, or open `?theme=paper`.
 
 Copy the two files into the project rather than linking here. In a framework, keep the class names and port the markup. The CSS names Inter (300, 400) and JetBrains Mono but doesn't load them: copy the font `<link>` from `demo.html` or use the project's own fonts.
