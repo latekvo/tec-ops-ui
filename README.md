@@ -55,3 +55,7 @@ Same designs, other tokens.
 ![UAV control station, night](gifs/uav-workstation-night.gif)
 <img src="gifs/transit-board-paper.gif" width="24%" alt="Departures, paper">
 <img src="gifs/watch-chrono-night.gif" alt="Chrono, night">
+
+## License
+
+MIT. The bundled fonts, Inter and JetBrains Mono, are under the SIL Open Font License (`gallery/kit/fonts/*-OFL.txt`).
