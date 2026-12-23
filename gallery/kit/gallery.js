@@ -1,5 +1,5 @@
 // gallery.js - shared runtime for gallery artboards (classic script, load after viz.classic.js at the end of <body>).
-// ?theme=paper|phosphor|night applies a kit theme. iuLoop(draw) calls draw(frame, seconds) at up to 30 fps,
+// ?theme=paper|phosphor|night applies a kit theme. ?fill lays the artboard out at the window's size. iuLoop(draw) calls draw(frame, seconds) at up to 30 fps,
 // paused while the artboard is off screen and slowed when the gallery canvas is zoomed out, so time motion
 // by seconds, never by frame. Inside draw, iuEvery(s) counts the multiples of s seconds crossed since the
 // previous draw (1 on the first draw; a gap over 0.25 s, e.g. while off screen, counts as 0.25 s):
@@ -8,6 +8,7 @@
 (() => {
   const q = new URLSearchParams(location.search), theme = q.get("theme");
   if (theme) document.body.dataset.theme = theme;
+  if (q.has("fill")) for (const el of [document.documentElement, document.body]) { el.style.width = "100vw"; el.style.height = "100vh"; }
 
   let fps = 30, visible = true;
   addEventListener("message", (e) => {
