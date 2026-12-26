@@ -34,7 +34,7 @@
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const tick = (now) => {
       requestAnimationFrame(tick);
-      if (!visible || now - last < 1000 / fps) return;
+      if (!visible || now - last < 1000 / fps - 2) return; // 2 ms: two 60 Hz frames can come just under 1/30 s
       last = now;
       run(now / 1000);
     };
