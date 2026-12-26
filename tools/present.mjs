@@ -1,8 +1,8 @@
 // Records gallery/present.html, the camera tour of the gallery canvas, as an H.264 MP4. Like capture.mjs it
 // runs on a paused clock: each frame advances it 1/FPS s, draws the boards on screen once and screenshots,
 // so the video plays at real speed however slow the render. Needs Google Chrome and ffmpeg.
-//   node tools/present.mjs [out=presentation.mp4] [--fps 60] [--dpr 1] [--from s] [--to s]
-// --dpr renders at that device pixel ratio and downsamples to 1920 × 1080: crisper, slower.
+//   node tools/present.mjs [out=presentation.mp4] [--fps 60] [--scale 2] [--from s] [--to s]
+// The video is the 1440 × 900 stage times --scale: 2880 × 1800 at 2.
 // --from/--to cut a range out of the tour; the boards still run from 0 s, so they look as in the full video.
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
@@ -12,14 +12,14 @@ import { parseArgs } from "node:util";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const { values: opt, positionals } = parseArgs({ allowPositionals: true, options: {
-  fps: { type: "string", default: "60" }, dpr: { type: "string", default: "1" },
+  fps: { type: "string", default: "60" }, scale: { type: "string", default: "2" },
   from: { type: "string", default: "0" }, to: { type: "string" },
 } });
-const FPS = Number(opt.fps), DPR = Number(opt.dpr), W = 1920, H = 1080, WARMUP_SECONDS = 3;
+const FPS = Number(opt.fps), SCALE = Number(opt.scale), W = 1440, H = 900, WARMUP_SECONDS = 3;
 const out = path.resolve(positionals[0] ?? path.join(ROOT, "presentation.mp4"));
 
 const browser = await chromium.launch({ channel: "chrome" });
-const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: DPR });
+const page = await browser.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: SCALE });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const start = new Date("2026-12-17T14:07:00+01:00");
@@ -40,7 +40,6 @@ for (let i = 0; i < WARMUP_SECONDS * FPS; i++) {
 const duration = await page.evaluate(() => present.duration);
 const first = Math.round(Number(opt.from) * FPS), last = Math.round(Number(opt.to ?? duration) * FPS);
 const ffmpeg = spawn("ffmpeg", ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-i", "-",
-  ...(DPR === 1 ? [] : ["-vf", `scale=${W}:${H}:flags=lanczos`]),
   "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out], { stdio: ["pipe", "inherit", "inherit"] });
 const done = once(ffmpeg, "close");
 const t0 = Date.now();

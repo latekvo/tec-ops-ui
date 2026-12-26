@@ -7,13 +7,13 @@
 <link rel="stylesheet" href="kit/instrument.css">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  body { background: #0c0c0c; }
-  #stage { position: fixed; inset: 0; background-image: radial-gradient(#1f1f1f 1px, transparent 1.2px); background-size: 24px 24px; }
-  #board { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; gap: 80px; padding: 120px; }
+  body { background: #000; }
+  #stage { position: fixed; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #0c0c0c radial-gradient(#1f1f1f 1px, transparent 1.2px) 0 0 / 24px 24px; }
+  #board { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: flex; flex-direction: column; align-items: center; gap: 160px; padding: 120px; }
   .row { display: flex; align-items: flex-start; gap: 90px; }
   .stack { display: flex; flex-direction: column; gap: 40px; }
   .board { display: flex; flex-direction: column; gap: 14px; }
-  .board-label { display: flex; gap: 18px; align-items: baseline; font-size: 24px; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
+  .board-label { display: flex; gap: 18px; align-items: baseline; height: 30px; font-size: 24px; text-transform: uppercase; white-space: nowrap; color: var(--ink); }
   .board-label .dim { color: var(--dim); }
   .frame { position: relative; outline: 1px solid var(--line-hi); background: var(--bg); overflow: hidden; }
   .frame iframe { display: block; border: 0; pointer-events: none; }
@@ -27,8 +27,11 @@
 // A camera tour of the gallery boards, played live or stepped frame by frame by tools/present.mjs (?capture).
 // Boards are named like the GIFs: slug, or slug-theme for a pinned theme.
 
+// The stage, in px: the size of the full-screen UIs, so a shot of one fills it at 1:1. The window letterboxes it.
+const W = 1440, H = 900;
+
 // The canvas, top to bottom: centred rows, a nested list stacks boards in a column. Every board in boards.js
-// appears once. Four rows fill 16:9 best; ordering them along the tour keeps each move between neighbours.
+// appears once. Four rows fill the stage best; ordering them along the tour keeps each move between neighbours.
 const ROWS = [
   ["uav-workstation", "radio-telescope", "seismic-network", "log-explorer"],
   ["run-tracker", "transit-board", "sleep-health", ["widget-l", "widget-m"], ["watch-chrono", "watch-vitals", "widget-s"], "ground-station", "market-terminal", "agent-console"],
@@ -36,7 +39,8 @@ const ROWS = [
   ["icu-monitor-paper", "market-terminal-phosphor", "uav-workstation-night", "weather-sounding-paper", "transit-board-paper", "watch-chrono-night"],
 ];
 
-// Each step frames some boards ("*" = all of them) and hides the rest, reached by a fly (quick zoom out, then pan
+// Each step frames some boards ("*" = all of them) and hides the rest: one full-screen UI fills the stage, anything
+// else sits on the canvas. It is reached by a fly (quick zoom out, then pan
 // and zoom in) or a slide (straight pan) of the given seconds, then holds. ?t=<seconds> starts live playback there.
 const SCRIPT = [
   { show: ["uav-workstation"], hold: 4 },
@@ -61,10 +65,11 @@ const SCRIPT = [
   { show: ["icu-monitor-paper"], fly: 1, hold: 1.6 },
   { show: ["market-terminal-phosphor"], fly: 1, hold: 1.6 },
   { show: ["uav-workstation-night"], fly: 1, hold: 1.6 },
-  { show: ["weather-sounding-paper", "transit-board-paper", "watch-chrono-night"], fly: 1, hold: 1.6 },
+  { show: ["weather-sounding-paper"], fly: 1, hold: 1.6 },
+  { show: ["transit-board-paper", "watch-chrono-night"], fly: 1, hold: 1.6 },
   { show: "*", fly: 2, hold: 3 },
 ];
-const PAD = 40;  // screen px around framed boards
+const PAD = 40;  // stage px around boards framed on the canvas
 const DIP = .3;  // how far a hop between boards zooms out, past the wider end's view
 const OUT = .3;  // the share of a hop spent zooming out
 
@@ -75,7 +80,8 @@ const RADIUS = (slug, h) => (slug.startsWith("watch") ? 44 : slug.startsWith("wi
 const board = document.getElementById("board");
 const BOARDS = new Map(GROUPS.flatMap(([, , items]) => items).map(([slug, w, h, title, theme]) => {
   const name = theme ? `${slug}-${theme}` : slug;
-  return [name, { name, slug, w, h, title, theme }];
+  const full = w > 1000; // a full-screen UI, laid out at the stage's size; the rest are phones, watches and widgets
+  return [name, { name, slug, title, theme, full, w: full ? W : w, h: full ? H : h }];
 }));
 const tiles = [];
 function tileEl(name) {
@@ -83,7 +89,7 @@ function tileEl(name) {
   if (!t || t.el) throw new Error(`ROWS: "${name}" is ${t ? "placed twice" : "not in boards.js"}`);
   t.el = document.createElement("div");
   t.el.className = "board";
-  const src = `designs/${t.slug}.html?${capture ? "capture&" : ""}${t.theme ? `theme=${t.theme}` : ""}`;
+  const src = `designs/${t.slug}.html?${capture ? "capture&" : ""}${t.full ? "fill&" : ""}${t.theme ? `theme=${t.theme}` : ""}`;
   t.el.innerHTML = `<div class="board-label"><span>${t.title}</span><span class="dim">${t.w} × ${t.h}</span></div>
     <div class="frame" style="width:${t.w}px;height:${t.h}px;border-radius:${RADIUS(t.slug, t.h)}px"><iframe width="${t.w}" height="${t.h}" title="${t.title}" src="${src}"></iframe></div>`;
   tiles.push(t);
@@ -106,7 +112,9 @@ if (unplaced.length) throw new Error(`ROWS leaves out ${unplaced.join(", ")}`);
 for (const s of SCRIPT) for (const n of s.show === "*" ? [] : s.show) if (!BOARDS.has(n)) throw new Error(`SCRIPT shows "${n}", which is not in boards.js`);
 
 // labels in the bundled fonts set some board widths, so measure once they load
-await Promise.all(["24px 'JetBrains Mono'"].map((f) => document.fonts.load(f)));
+await document.fonts.load("24px 'JetBrains Mono'");
+// even widths centre the rows on whole pixels, which keeps 1:1 shots sharp
+for (const t of tiles) t.el.style.width = `${2 * Math.ceil(t.el.offsetWidth / 2)}px`;
 
 // rects in board coordinates
 const rectOf = (el) => { const b = board.getBoundingClientRect(), r = el.getBoundingClientRect(); return { x: r.left - b.left, y: r.top - b.top, w: r.width, h: r.height }; };
@@ -118,13 +126,15 @@ for (const t of tiles) { t.rect = rectOf(t.el); t.frameRect = rectOf(t.el.queryS
 
 // ---- camera: a pose is the centre (x, y) and visible width w, in board coordinates
 function frameOf(show) {
+  const only = show.length === 1 && show !== "*" && BOARDS.get(show[0]);
+  if (only?.full) { const r = only.frameRect; return { x: r.x + W / 2, y: r.y + H / 2, w: W }; }
   const r = union(show === "*" ? tiles.map((t) => t.rect) : show.map((n) => BOARDS.get(n).rect));
-  const z = Math.min((innerWidth - 2 * PAD) / r.w, (innerHeight - 2 * PAD) / r.h);
-  return { x: r.x + r.w / 2, y: r.y + r.h / 2, w: innerWidth / z };
+  const z = Math.min((W - 2 * PAD) / r.w, (H - 2 * PAD) / r.h);
+  return { x: r.x + r.w / 2, y: r.y + r.h / 2, w: W / z };
 }
 function apply(p) {
-  const z = innerWidth / p.w;
-  board.style.transform = `translate(${innerWidth / 2 - p.x * z}px, ${innerHeight / 2 - p.y * z}px) scale(${z})`;
+  const z = W / p.w;
+  board.style.transform = `translate(${W / 2 - p.x * z}px, ${H / 2 - p.y * z}px) scale(${z})`;
   return z;
 }
 // Moves, from progress 0..1 to a pose. Widths change geometrically, so zooming runs at a steady rate.
@@ -143,7 +153,7 @@ function zoom(a, b) {
 // hops: a quick zoom out on the board it leaves over the first OUT of the move, then a pan onto the next board,
 // starting halfway through the zoom out, while zooming back in.
 function fly(a, b) {
-  const ar = innerWidth / innerHeight, span = (c0, c1, h0, h1) => Math.max(c0 + h0, c1 + h1) - Math.min(c0 - h0, c1 - h1);
+  const ar = W / H, span = (c0, c1, h0, h1) => Math.max(c0 + h0, c1 + h1) - Math.min(c0 - h0, c1 - h1);
   const both = Math.max(span(a.x, b.x, a.w / 2, b.w / 2), span(a.y, b.y, a.w / ar / 2, b.w / ar / 2) * ar);
   const wide = Math.max(a.w, b.w) * (1 + DIP);
   if (both <= wide) return zoom(a, b);
@@ -168,15 +178,23 @@ const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 *
 // it fade in over the first. Returns the indices of the tiles (= iframes, in document order) on screen.
 function show(t) {
   const s = steps.findLast((s) => s.start <= t), u = s.path ? Math.min(1, (t - s.start) / s.move) : 1;
-  const p = u < 1 ? s.path(u) : s.to, z = apply(p), ox = innerWidth / 2 - p.x * z, oy = innerHeight / 2 - p.y * z;
+  const p = u < 1 ? s.path(u) : s.to, z = apply(p), ox = W / 2 - p.x * z, oy = H / 2 - p.y * z;
   return tiles.flatMap((tile, i) => {
     const was = s.was(tile), is = s.shown(tile), o = was && is ? 1 : is ? smooth(2 * u) : was ? smooth(2 - 2 * u) : 0;
     tile.el.style.opacity = o;
     const r = tile.frameRect, l = ox + r.x * z, top = oy + r.y * z;
-    return o > 0 && l < innerWidth && top < innerHeight && l + r.w * z > 0 && top + r.h * z > 0 ? [i] : [];
+    return o > 0 && l < W && top < H && l + r.w * z > 0 && top + r.h * z > 0 ? [i] : [];
   });
 }
 window.present = { duration: end, show };
+
+const stage = document.getElementById("stage");
+stage.style.width = `${W}px`; stage.style.height = `${H}px`;
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  stage.style.transform = k === 1 ? "" : `translate(${(innerWidth - W * k) / 2}px, ${(innerHeight - H * k) / 2}px) scale(${k})`;
+}
+addEventListener("resize", fit); fit();
 
 if (!capture) {
   const t0 = performance.now() - Number(q.get("t") ?? 0) * 1000;
